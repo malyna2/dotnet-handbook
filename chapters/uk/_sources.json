@@ -52,12 +52,12 @@
     "translation": "89766fa6ed8b6a34fbad79c57be595356d761c731c07845b22e5d5136e9da364"
   },
   "112-security-essentials": {
-    "source": "62410466116e7023e4cdf13f053374324e67fd5a373063e0d1a3e8ea4d674fec",
-    "translation": "65c4074fbc75d657161f9af24c86aaaec2303c8e1f025059a875261338786522"
+    "source": "85c2d9344f28381d9f2ac8e914540ed114088e6e13bd55b2782889cb91a35f35",
+    "translation": "7ca99a1eac7da02c20f9822e731808fdb6768342a7f99a73c15fd2a9fbbbb16c"
   },
   "113-git-and-ci-cd": {
-    "source": "c1e96b5fffb62592c6d41d976b20140f06d19976e672077f7f2e2e5b0e093e98",
-    "translation": "d420be3e5da336b15e9a2a1ef06f9c677bbf410014bce7b05cdbdadfc5d1728d"
+    "source": "3f3e1a5a0190aed9ae927a4e84c70f9ebf0459b323ed3dd675cb11b090e1b88b",
+    "translation": "a7bf3fe8e8c88c962e797d69b7929fcc02dfa8ff4ba10570cb31b651c4fae32b"
   },
   "114-containers-and-linux": {
     "source": "31791832b9f9ec91eea19a52a9e64c3f92650ad2c323e1c198eadfa1ce919f8c",
@@ -76,28 +76,28 @@
     "translation": "cad192304a731d729acc0accec37f41697ebe3810ce8bb409c061c72c1e323fe"
   },
   "200-part-2": {
-    "source": "adb42f4338c13668356c1099147456855772c2f7ecfe6046f0f04e926ae34c37",
-    "translation": "80f6160471cadc0a33fa0f0d20365d29dc8639b37a9e944f76029049645248dd"
+    "source": "604c79b5d2b9f5cbc21efbc58e8dcfd335840352add4ca433fb62f29ba7a0b0e",
+    "translation": "af9e854801e4b1cefb8211772a72cb9a194b6666bb145f814addadc25e9f9855"
   },
   "217-runtime-internals-performance": {
     "source": "01748f8eee6bdbdea1d97c7d46c6ad0b2b15562e6f0089b6bec7ffe586727efb",
     "translation": "b4a774491f0baf2d6f86cbf583c02ef8d4518ded9a729b6e8502217b8af1e8e2"
   },
   "218-data-in-depth": {
-    "source": "2ea48488ff49245a946e10c3558273c0be7a305aae4733e18866a1be960fb7a6",
-    "translation": "91598871582eee4cf7439b93716b0b45a060f736954b505fe5bab75072f48b50"
+    "source": "4054fc4ae831f906a82670bbd89423faa44849bd608e93edd2ad06363904a0a6",
+    "translation": "c257525a1bc31059653f62bd1f7dc8bd9726bdc5b6965054182ca67f4488b07a"
   },
   "219-lab-execution-plans": {
     "source": "ecae8685d587a7ba26d1a79605b32fe1425a80303bfcd404b5643369a9c225c1",
     "translation": "6a64fd0145d27cd65c3bfe0ff947c173838a31a1b1aa6a3859f32cfe01b2be2f"
   },
   "220-distributed-systems": {
-    "source": "bdf00cbadd876bdf8e7384ba9303a4c886fdc2447fa23e6fe76fdd3948128898",
-    "translation": "b80701cefb92391f95fddb58ea3eefbd8076c10d14165c8b7bce1b92e711d0ff"
+    "source": "ed6171b2b13556c298c210096e3925db79c21f79d14e2d3772aa15f588a58a9a",
+    "translation": "b103f8398dc1995696281bf7c75155578a8752bd862eaae8862d492f575aeeab"
   },
   "221-architecture": {
-    "source": "8fc6789c7c8e128e9e24163ae78d4f0a452c7f3ded494f6dbc6a29bf74e213fe",
-    "translation": "621bd091efcc0eaa05dbd844ae62bac36215ba20c5707b9fc8aab51bf19c4837"
+    "source": "ee6965cb2e88db2a9f719d0ba8ee18d803888e7a9b7614c4c99ec42e2ac83996",
+    "translation": "b3294accaa3fa866ec2b25c497d9d271c43336455a177cdb16206ac00148be0c"
   },
   "222-api-evolution": {
     "source": "3c4c10574bcb7ddf248f158ac3d133dfa008fb43ea13d89ece7027b02b25fa5f",
@@ -112,12 +112,12 @@
     "translation": "87a61892b40c906415dbe5829ae3a0a32b22d6668af8674b4b70ae34e351398f"
   },
   "225-observability-testing-at-scale": {
-    "source": "050ca31cb07c935ec708e88a431721b7d3756f63c6892b9edbdd0f456c032e7d",
-    "translation": "aa38ab30b479319ba7317fb953c78686f084ba09a7e657dbe1f55f1612b6c6ec"
+    "source": "6928bf695c70335551e662ab98a2f4f69174e52176e7168d04e88807de56f6d3",
+    "translation": "1a7bb485763aa30c6c35eb1c0fb58475dd93ae422688bcf4f4ffd98888d6f53a"
   },
   "226-delivery-and-platform": {
-    "source": "e48013f75f147dad23ce7add6274f20eca42518b382e9f510ed463eb06463fc0",
-    "translation": "89414211f3b4cb3e6813207a5d50340c9bf4d61ae5f118255947b96bf2ba1e52"
+    "source": "b750eb205444a343d89609705991d1ef42f39a1d59086047c06940a1265d1d3b",
+    "translation": "e1d4cc39f5f66459ed7683290dd8687b4bb62c8af837cb166c76800d3c49b4e8"
   },
   "227-security-in-depth": {
     "source": "2443ea90ce58b7139e8448af1f9d8f0ee60a2c7a5d2c40408f1b530037d8f1d4",
@@ -128,8 +128,8 @@
     "translation": "e48c9a4e03b12cb31e53d15e497a35ffae9523be5720bcfca4376c1fb2d85e39"
   },
   "229-azure-in-depth": {
-    "source": "6bd6e307d769148f88c064a51a94f67992261630457c300f753c8b92779ad13e",
-    "translation": "2ad39235a872523b851dfa97053d392c3e3984b4629b9c2e65d4637ca066aaf7"
+    "source": "8eb52c079e48ef88ddda86574d5e2e67b3daa6a51ea3446dff2916232cbc7f8d",
+    "translation": "de7c6236b3fa73b013dd8e107b9194d3a471cf4c26803e03a9668013084067dc"
   },
   "230-azure-casebook": {
     "source": "8418b507ed4813fd221e16ee7a0520b3462048506b1905dfc56b474fec7963bc",
@@ -156,16 +156,16 @@
     "translation": "48c397ed8e9b1ace4362298dc5423ba136f4a35bfc0f09e036d22afe00df6163"
   },
   "236-senior-behaviours-career": {
-    "source": "98e4486c51e35ebf7bbc4ce75e6f30b5cc546846e977915134505d236e697ec4",
-    "translation": "50d80e00ed76f4a655444adebf6fa7b231113aa33ee0191a60df65a11cefc4bf"
+    "source": "b8fba7f00ba4d8ba1f4eff4b824ba30497bd8e4db56c16624ec124c9b0253290",
+    "translation": "1292507efa154f08631c82740e7a72bb9d38d54ffda0a17bea9b0ece86200f46"
   },
   "237-lab-story-bank": {
     "source": "9c18a0d53784589b9e7ad9dd5d673546b94dcfe970e756acea00dcc7e5f83819",
     "translation": "af518746a24c53a1551ac21e8d930de8c38a61c33781c9a57a96801d165581f6"
   },
   "238-point-of-view": {
-    "source": "af673e981552cfd4449bf953d6b448ba9d48122252457e30b82f1e748ee394f5",
-    "translation": "d5b5ac350f586f2025f2e23a590ea49dc342e2caf3139c3ff80b3d78bb24120e"
+    "source": "29d55bff7909cc0913f5670f809d90e35600f7ceaa49cc1e50394a154aefb4a4",
+    "translation": "14f29eeaaddd5f4392ba3a8f1e8633fb69606adf3dd20bc87ff6de6676adc892"
   },
   "239-discovery-and-diagnosis": {
     "source": "7046ebf2f2173337da215c7186b03bde6d8bd58aa0fb95ff158a003945be8172",
@@ -191,13 +191,17 @@
     "source": "6a2fed865cee998c3827890ab1333091a336bbc8f1bfe6d7c3985a430fbeaad8",
     "translation": "0d927096ff44470dd77962b193a17106bc8495179535cf7dc00d4c2b2ae85427"
   },
-  "245-capstone": {
-    "source": "c18222c3136a7ea337da6cabcb40df0ae0f1bee7b36ebc09b3965967a49a55ee",
-    "translation": "0e788a9539dffbd3b39b55ae7e6cc942205337e77e44d8336eb93974983c83d2"
+  "245-product-engineer": {
+    "source": "e1973ef6f7f7fd83cb9e9406ffc4bae0d4ca68264767eed1afc8cfc32a6c3bb0",
+    "translation": "fcface27f06edecf263586f0dd55283e411b356ecccb5f0e9af4bb61d9833ec2"
   },
-  "246-lab-systems": {
-    "source": "bb26fee740816e349cbb60cfda577c1728d25e431244bf9eb6c27d1a42a98a03",
-    "translation": "bba3da6b5edd1c3a4611b254362fba87fbdf086afc8d68983c998069c4e9b3f5"
+  "246-capstone": {
+    "source": "42432f8cfd3eb2a0b7b6aff7b4f58cfdeb555d3ae6363476d53bae1582913f33",
+    "translation": "244a484b5cfe8c2a927e644dbf4fd8099ce520f53ccf390bb640cae044f39caf"
+  },
+  "247-lab-systems": {
+    "source": "75cb31761805b50ced2d4aff0af49243318179787d18069d49afd44a69e31c60",
+    "translation": "51427a9f1321984fd4fd1e7e8bc9a25d679e8e50624dcf5622f951a68f069681"
   },
   "299-part-2-pay-attention": {
     "source": "ae92f09bbc9f200cfac0ff79a72c0f83107dff43af52dbe7e9a589804195ccd5",
@@ -208,8 +212,8 @@
     "translation": "8d948f63208a41d857fad1907242f756f1c10311a2a2b0f448eb7c0cb455b42d"
   },
   "901-appendix-interview-map": {
-    "source": "08e38ee9ebd2614cd1f88d605dd9737e5be944090a75b5c4e05b5537ae536b74",
-    "translation": "cf0a1f9356be1b072118963a7449d2348e4957ac4b948b32f7288169f672fd8b"
+    "source": "f2e19cf47b05b8155c9effc676210f1b3b164d2f6f853228f3325eb85a34edc1",
+    "translation": "4cb83e5bafa067b6e2770209495ebae952d2156ff42959cbe74a7680da3440fa"
   },
   "999-whats-new": {
     "source": "60a7d804d1ea45d70eee2febf2470a35d880d6bee69361d2da21d30ba5e69070",

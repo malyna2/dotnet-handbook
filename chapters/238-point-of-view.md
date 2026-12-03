@@ -226,7 +226,7 @@ What follows are eight worked positions. Each is grounded in a chapter of this b
 
 **I'd change my mind if.** Deploy-coordination cost becomes measurable: releases held up waiting on other modules, merge queues backing up across module boundaries. Or a module's resource profile shows up in the metrics as the thing driving the whole app's scaling.
 
-**Mechanism lives in.** [Chapter 21: Architecture](#chapter-21-architecture) (monolith vs microservices vs modular monolith); [Chapter 45](#chapter-45-capstone-one-project-growing-up) (the capstone's "split into microservices" step, and what it costs); [Chapter 20](#chapter-20-distributed-systems) (the fallacies of distributed computing you sign up for).
+**Mechanism lives in.** [Chapter 21: Architecture](#chapter-21-architecture) (monolith vs microservices vs modular monolith); [Chapter 46](#chapter-46-capstone-one-project-growing-up) (the capstone's "split into microservices" step, and what it costs); [Chapter 20](#chapter-20-distributed-systems) (the fallacies of distributed computing you sign up for).
 
 ### Canon #2: EF Core by default; Dapper on measured hot paths
 
