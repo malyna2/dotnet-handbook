@@ -2,6 +2,13 @@
 
 This page is the handbook's changelog. When a new release lands, a popup announces it on your next visit. Under each release, **Site & functionality** items are plain notes, while **Content updates** link to every chapter that changed — a link is ticked off (✓, stored locally in your browser) once you visit it, so you can work through an update at your own pace and see what's still unread.
 
+## Release — December 8, 2026
+
+**🔧 Site & functionality**
+
+- A red bookmark arrow in the left margin now rests on the last line that is fully on screen and follows the bottom of the screen as you scroll down; drag it (or focus it and press ↑ ↓) to rest it on another line, and it stays there until the bottom of the screen meets it again.
+- Each chapter keeps its own bookmark, it survives a change of window width, text size or language, and it syncs between your devices with the rest of your progress; Reset progress removes it.
+
 ## Release — December 3, 2026
 
 **🔧 Site & functionality**

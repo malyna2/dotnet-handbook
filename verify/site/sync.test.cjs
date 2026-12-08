@@ -32,6 +32,7 @@ function fakeServer({ failPuts = 0 } = {}) {
 const device = (server, storage = {}) => bootReader({ en, uk, storage, sync: CONFIG, fetch: server.fetch });
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
 const click = (app, id) => app.elements[id].listeners.click();
+const bm = (app, slug) => JSON.parse(app.storage['bm:' + slug] || 'null');
 const pos = (app, slug) => JSON.parse(app.storage['pos:' + slug] || 'null');
 
 test('the sync row is hidden unless a Supabase project is configured', () => {
@@ -144,4 +145,38 @@ test('the sync strings are localized', () => {
   const a = bootReader({ en, uk, sync: CONFIG, fetch: fakeServer().fetch, browserLanguage: 'uk-UA' });
   assert.equal(a.elements.syncJoin.textContent, 'Підключити');
   assert.equal(bootReader({ en, uk, sync: CONFIG, fetch: fakeServer().fetch }).elements.syncJoin.textContent, 'Connect');
+});
+
+test('a bookmark syncs per chapter and the most recently moved one wins, even when it moved back', async () => {
+  const server = fakeServer();
+  const a = device(server, { 'bm:chapter-1-a': '{"b":9,"f":0.5,"t":1000}', 'bm:chapter-2-b': '{"b":2,"f":0.1,"t":5000}' });
+  await type(a, 'malyna'); await settle(); await click(a, 'syncCreate'); await settle();
+  assert.deepEqual(server.rows.get('u:malyna').data['bm:chapter-1-a'], { b: 9, f: 0.5, t: 1000 });
+  const b = device(server, { 'bm:chapter-1-a': '{"b":4,"f":0.25,"t":2000}', 'bm:chapter-2-b': '{"b":8,"f":0.9,"t":4000}' });
+  await type(b, 'malyna'); await settle();
+  assert.deepEqual(bm(b, 'chapter-1-a'), { b: 4, f: 0.25, t: 2000 });   // B moved it later, and backwards
+  assert.deepEqual(bm(b, 'chapter-2-b'), { b: 2, f: 0.1, t: 5000 });    // A's is the newer one here
+  click(a, 'syncNow'); await settle();
+  assert.deepEqual(bm(a, 'chapter-1-a'), { b: 4, f: 0.25, t: 2000 });
+});
+
+test('a bookmark is not part of the progress record, and a reset removes it on every device', async () => {
+  const server = fakeServer();
+  const a = device(server, { 'pos:chapter-1-a': '{"p":60,"d":0,"i":5,"t":1000}', 'bm:chapter-1-a': '{"b":9,"f":0.5,"t":1000}' });
+  await type(a, 'malyna'); await settle(); await click(a, 'syncCreate'); await settle();
+  assert.equal(server.rows.get('u:malyna').data['chapter-1-a'].b, undefined);
+  const b = device(server, { sync_nick: 'malyna', 'pos:chapter-1-a': '{"p":0,"d":0,"i":0,"t":2000,"z":1}', 'bm:chapter-1-a': '{"z":1,"t":2000}' });
+  await settle();
+  click(a, 'syncNow'); await settle();
+  assert.deepEqual(bm(a, 'chapter-1-a'), { z: 1, t: 2000 });
+  a.storage['bm:chapter-1-a'] = '{"b":3,"f":0.4,"t":3000}';              // A moves it again afterwards
+  click(a, 'syncNow'); await settle(); click(b, 'syncNow'); await settle();
+  assert.deepEqual(bm(b, 'chapter-1-a'), { b: 3, f: 0.4, t: 3000 });
+});
+
+test('malformed bookmark records are neither uploaded nor applied', async () => {
+  const server = fakeServer();
+  const a = device(server, { 'bm:chapter-1-a': '{"b":3,"f":7,"t":1000}', 'bm:chapter-2-b': '{"b":-1,"f":0.5,"t":1000}' });
+  await type(a, 'malyna'); await settle(); await click(a, 'syncCreate'); await settle();
+  assert.deepEqual(Object.keys(server.rows.get('u:malyna')?.data || {}), []);
 });

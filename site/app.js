@@ -47,7 +47,8 @@ var UI = {
     syncNick:"Nickname", syncJoin:"Connect", syncNow:"Sync now", syncStop:"Turn off",
     syncNew:"There is no “{nick}” yet. Create it?", syncCreate:"Create", syncCancel:"Cancel", syncAs:"Connected as",
     syncBusy:"Syncing…", syncDone:"Synced", syncFailed:"Sync failed. It will retry on the next change.",
-    syncBadNick:"Use 3–32 letters, digits, _ . or -."
+    syncBadNick:"Use 3–32 letters, digits, _ . or -.",
+    bookmark:"Bookmark: drag it, or use the up and down arrow keys, to move it"
   },
   uk: {
     brand:"Довідник .NET", menu:"Показати або приховати навігацію", search:"Шукати розділи…",
@@ -70,7 +71,8 @@ var UI = {
     syncNick:"Нік", syncJoin:"Підключити", syncNow:"Синхронізувати", syncStop:"Вимкнути",
     syncNew:"Ніка «{nick}» ще немає. Створити?", syncCreate:"Створити", syncCancel:"Скасувати", syncAs:"Підключено як",
     syncBusy:"Синхронізація…", syncDone:"Синхронізовано", syncFailed:"Не вдалося синхронізувати. Повторимо після наступної зміни.",
-    syncBadNick:"Від 3 до 32 літер, цифр, _ . або -."
+    syncBadNick:"Від 3 до 32 літер, цифр, _ . або -.",
+    bookmark:"Закладка: перетягніть її або скористайтеся стрілками вгору й вниз, щоб перемістити"
   }
 };
 function ui(key){ return UI[language][key]; }
@@ -82,6 +84,8 @@ function localizeShell(){
     el.title=label; el.setAttribute("aria-label",label);
   });
   document.getElementById("readerPanel").setAttribute("aria-label",ui("reading"));
+  var bmLabel=document.getElementById("bookmark");
+  bmLabel.title=ui("bookmark"); bmLabel.setAttribute("aria-label",ui("bookmark"));
   var panelText={rpThemeLbl:"theme", rpThemeHint:"themeHint", rpSizeLbl:"textSize", rpFontLbl:"font",
     "theme-auto":"auto", "theme-light":"light", "theme-paper":"paper", "theme-dark":"dark",
     "font-sans":"sans", "font-wide":"wide", "font-serif":"serif"};
@@ -339,7 +343,7 @@ function readPct(){
   var max=h.scrollHeight-h.clientHeight;
   return max>0?Math.min(100,Math.round(h.scrollTop/max*100)):0;
 }
-function saveProgress(){ if(!current) return; try{
+function saveProgress(){ bmFlush(); if(!current) return; try{
   var prev=savedPos(current.slug), was=(prev&&typeof prev.p==="number")?prev.p:0;
   var now=readPct();
   // Progress is one-way: it records how far you have got, not where you are now.
@@ -373,6 +377,7 @@ function resetProgress(slug){
     if(syncCode()) localStorage.setItem("pos:"+slug, JSON.stringify({p:0, d:0, i:0, t:Date.now(), z:1}));
     else localStorage.removeItem("pos:"+slug);
   }catch(e){}
+  bmForget(slug);
   syncSchedule();
   // If it is the chapter on screen, go back to the top too — otherwise the next scroll
   // event would immediately re-record the position you just cleared.
@@ -472,6 +477,7 @@ function go(slug, push){
   if(pendingResume===c.slug) resumeTo(c);
   else if(pendingSection && pendingSection.slug===c.slug) scrollToId(pendingSection.sec);
   pendingResume=null; pendingSection=null;
+  bmOpen(c);
   document.title=(c.nav?c.nav+" · ":"")+ui("brand");
   closeSidebar();
   if(push!==false) history.replaceState(null,"","#/"+c.slug);
@@ -779,6 +785,7 @@ window.addEventListener("scroll",function(){
   var p=max>0?(h.scrollTop/max*100):0;
   progress.style.setProperty("--p",p.toFixed(1)+"%");
   scheduleSave();
+  bmSchedule();
   var links=outlineEl.querySelectorAll("a"); var activeId=null;
   content.querySelectorAll("h2,h3").forEach(function(hd){
     if(hd.getBoundingClientRect().top<150) activeId=hd.id;
@@ -890,6 +897,232 @@ document.getElementById("wnClose").addEventListener("click",wnHide);
 document.getElementById("wnOpen").addEventListener("click",function(){ wnHide(); if(WN) navigate(WN.slug); });
 wnModal.addEventListener("click",function(e){ if(e.target===wnModal) wnHide(); });
 
+/* ---------------- Bookmark arrow ----------------
+   A red arrow in the left margin that marks the line you have read down to. A line is one visual
+   line of text (a wrapped paragraph line, a code line, a list line, a table row), and the arrow
+   only ever rests on a line that is fully on screen: the last one whose bottom edge is at or above
+   the bottom of the screen.
+   - It follows the bottom of the screen: scrolling down carries it down (eased, not jumped).
+   - Drag it (or press the up and down arrow keys while it has focus) to rest it on another line.
+     Then it stays with that line while the page scrolls, until the bottom of the screen meets it
+     again; from then on it follows downwards once more. Scrolling up never pulls it up with you.
+   - One bookmark per chapter, stored as "bm:<slug>" = {b: block index, f: place in the block, t}.
+     "f" is a fraction of the block's text, not a pixel or a line number, so the same place is found
+     again at another window width, text size or language. The sync code (below) carries it between
+     devices; the most recently moved one wins. */
+var bmEl=document.getElementById("bookmark");
+var BM={a:null, slug:"", attached:false, prevB:null, shown:null, raf:0, ver:0, t:0, dirty:false, saveT:0, drag:null};
+var bmReduce=!!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+function bmLoad(slug){
+  var r; try{ r=JSON.parse(localStorage.getItem("bm:"+slug)||"null"); }catch(e){ r=null; }
+  r=cleanBm(r);
+  if(!r || r.z) return null;
+  return {b:r.b, f:r.f, t:r.t};
+}
+function bmFlush(quiet){
+  clearTimeout(BM.saveT);
+  if(!BM.dirty || !BM.slug || !BM.a) return;
+  BM.dirty=false;
+  try{ localStorage.setItem("bm:"+BM.slug, JSON.stringify({b:BM.a.b, f:BM.a.f, t:BM.t})); }catch(e){}
+  if(!quiet) syncSchedule();
+}
+function bmOpen(c){
+  clearTimeout(BM.saveT);
+  BM.dirty=false; BM.ver++; BM.drag=null;
+  BM.slug=c.part==="__home__"?"":c.slug;
+  BM.a=BM.slug?bmLoad(BM.slug):null;
+  BM.t=BM.a?BM.a.t:0;
+  BM.attached=false; BM.prevB=null; BM.shown=null;
+  bmEl.hidden=true;
+  bmSchedule();
+}
+// The reader reset this chapter's progress: its bookmark goes too (a dated tombstone while syncing).
+function bmForget(slug){
+  try{
+    if(syncCode()) localStorage.setItem("bm:"+slug, JSON.stringify({z:1, t:Date.now()}));
+    else localStorage.removeItem("bm:"+slug);
+  }catch(e){}
+  if(BM.slug===slug){
+    clearTimeout(BM.saveT);
+    BM.a=null; BM.dirty=false; BM.attached=false; BM.prevB=null; BM.shown=null;
+    bmSchedule();
+  }
+}
+// A bookmark moved on another device arrived through sync.
+function bmReload(slug){
+  if(BM.slug!==slug) return;
+  BM.a=bmLoad(slug); BM.t=BM.a?BM.a.t:0; BM.dirty=false; BM.attached=false; BM.prevB=null;
+  bmSchedule();
+}
+function bmSet(P){
+  BM.a=bmAnchorOf(P); BM.t=Date.now(); BM.dirty=true;
+  clearTimeout(BM.saveT); BM.saveT=setTimeout(bmFlush,600);
+}
+
+// The visual lines of one top-level block, as {o: text offset of the first letter, top, bottom}
+// relative to the block's own top (so they do not depend on scrolling). n is the block's text length.
+// Measured letter by letter, once per layout (BM.ver changes when the layout may have changed).
+function bmLines(block){
+  if(block._bmv===BM.ver) return block._bm;
+  var r0=block.getBoundingClientRect(), lines=[], n=0, cur=null;
+  if(document.createRange && document.createTreeWalker){
+    var walker=document.createTreeWalker(block,4), range=document.createRange(), node;   // 4 = text nodes
+    while((node=walker.nextNode())){
+      var s=node.data, par=node.parentNode, skip=!!(par && par.closest && par.closest("button"));
+      for(var i=0;i<s.length;i++,n++){
+        var code=s.charCodeAt(i);
+        if(skip || code<=32 || code===160) continue;
+        range.setStart(node,i); range.setEnd(node,i+1);
+        var rects=range.getClientRects(); if(!rects.length) continue;
+        var rc=rects[0], top=rc.top-r0.top, bottom=rc.bottom-r0.top;
+        if(!(bottom>top)) continue;
+        var mid=(top+bottom)/2, ln=null;
+        if(cur && mid>=cur.top && mid<=cur.bottom) ln=cur;
+        else for(var k=0;k<lines.length;k++){ if(mid>=lines[k].top && mid<=lines[k].bottom){ ln=lines[k]; break; } }
+        if(!ln){ ln={o:n, top:top, bottom:bottom}; lines.push(ln); }
+        else { if(top<ln.top) ln.top=top; if(bottom>ln.bottom) ln.bottom=bottom; }
+        cur=ln;
+      }
+    }
+  }
+  // No text to measure (a picture, a rule, a hidden block): the whole block counts as one line.
+  if(!lines.length) lines.push({o:0, top:0, bottom:r0.bottom-r0.top});
+  block._bm={lines:lines, n:n}; block._bmv=BM.ver;
+  return block._bm;
+}
+function bmPlace(b,block,L,j){
+  var base=block.getBoundingClientRect().top+window.pageYOffset, l=L.lines[j];
+  return {b:b, j:j, L:L, block:block, top:base+l.top, bottom:base+l.bottom, mid:base+(l.top+l.bottom)/2};
+}
+function bmAnchorOf(P){
+  var L=P.L;
+  return {b:P.b, f:L.n>0?+((L.lines[P.j].o+0.5)/L.n).toFixed(7):0, t:BM.t};
+}
+function bmResolve(a){
+  var block=content.children[a.b]; if(!block) return null;
+  var L=bmLines(block), t=Math.floor(a.f*L.n), j=0;
+  for(var k=0;k<L.lines.length;k++){ if(L.lines[k].o<=t) j=k; else break; }
+  return bmPlace(a.b,block,L,j);
+}
+// The last line whose bottom edge is on screen: where a bookmark that follows the reader rests.
+function bmBottomLine(vh){
+  var kids=content.children, n=kids.length; if(!n) return null;
+  var lo=0, hi=n;                                  // first block that ends below the screen
+  while(lo<hi){ var m=(lo+hi)>>1; if(kids[m].getBoundingClientRect().bottom>vh) hi=m; else lo=m+1; }
+  for(var b=Math.min(lo,n-1); b>=0; b--){
+    var block=kids[b], L=bmLines(block), top=block.getBoundingClientRect().top, best=-1;
+    for(var j=0;j<L.lines.length;j++){
+      var l=L.lines[j];
+      if(l.bottom-l.top>0 && top+l.bottom<=vh && (best<0 || l.bottom>L.lines[best].bottom)) best=j;
+    }
+    if(best>=0) return bmPlace(b,block,L,best);
+  }
+  return null;
+}
+// The line whose middle is closest to a height on screen (where a dropped arrow lands).
+function bmLineAt(y){
+  var kids=content.children, n=kids.length; if(!n) return null;
+  var lo=0, hi=n;
+  while(lo<hi){ var m=(lo+hi)>>1; if(kids[m].getBoundingClientRect().bottom>y) hi=m; else lo=m+1; }
+  var best=null, bestD=1e9, sy=window.pageYOffset;
+  for(var b=Math.min(lo,n-1); b>=Math.max(0,lo-1); b--){
+    var block=kids[b], L=bmLines(block);
+    for(var j=0;j<L.lines.length;j++){
+      if(L.lines[j].bottom-L.lines[j].top<=0) continue;
+      var P=bmPlace(b,block,L,j), d=Math.abs(P.mid-sy-y);
+      if(d<bestD){ bestD=d; best=P; }
+    }
+  }
+  return best;
+}
+// The next visible line up (dir -1) or down (dir 1), across block boundaries.
+function bmStep(P,dir){
+  var kids=content.children, b=P.b, j=P.j+dir;
+  while(b>=0 && b<kids.length){
+    var L=bmLines(kids[b]);
+    if(j>=0 && j<L.lines.length){
+      if(L.lines[j].bottom-L.lines[j].top>0) return bmPlace(b,kids[b],L,j);
+      j+=dir; continue;
+    }
+    b+=dir;
+    if(b>=0 && b<kids.length){ var N=bmLines(kids[b]); j=dir>0?0:N.lines.length-1; }
+  }
+  return null;
+}
+function bmSchedule(){
+  if(BM.raf || typeof requestAnimationFrame!=="function") return;
+  BM.raf=requestAnimationFrame(function(){ BM.raf=0; bmUpdate(); });
+}
+function bmUpdate(){
+  var bars=56;
+  if(!BM.slug || !content.children.length){ bmEl.hidden=true; return; }
+  var vh=document.documentElement.clientHeight, sy=window.pageYOffset;
+  var B=bmBottomLine(vh); if(!B){ bmEl.hidden=true; return; }
+  var A=BM.a?bmResolve(BM.a):null, target;
+  if(BM.drag){
+    // Following the pointer; it never goes below the last fully visible line, nor under the top bar.
+    var y=Math.max(bars+14, Math.min(BM.drag.y, B.mid-sy));
+    target=y+sy; BM.shown=target;
+  } else {
+    if(!A){ bmSet(B); A=B; BM.attached=true; }
+    else if(BM.attached){ if(B.bottom>A.bottom+0.5){ bmSet(B); A=B; } }
+    else if(Math.abs(B.bottom-A.bottom)<1 || (BM.prevB!==null && (A.bottom-BM.prevB)*(A.bottom-B.bottom)<=0)){
+      // The bottom of the screen has reached the arrow (from either side): it follows again.
+      BM.attached=true;
+      if(B.bottom>A.bottom+0.5){ bmSet(B); A=B; }
+    }
+    BM.prevB=B.bottom;
+    target=A.mid;
+    if(BM.shown===null || bmReduce || Math.abs(target-BM.shown)>vh*1.5 || Math.abs(target-BM.shown)<0.5) BM.shown=target;
+    else BM.shown+=(target-BM.shown)*0.28;           // eased: the arrow glides to its new line
+  }
+  var cy=BM.shown-sy;
+  if(cy<bars+10 || cy>vh+4){ bmEl.hidden=true; }
+  else {
+    bmEl.hidden=false;
+    var blockLeft=(A||B).block.getBoundingClientRect().left;
+    var x=Math.max(0, Math.round(blockLeft-24));
+    bmEl.style.transform="translate("+x+"px,"+(cy-18).toFixed(1)+"px)";
+  }
+  if(BM.drag || BM.shown!==target) bmSchedule();
+}
+bmEl.addEventListener("pointerdown",function(e){
+  if(e.button>0) return;
+  e.preventDefault();
+  BM.drag={y:e.clientY};
+  if(bmEl.setPointerCapture) try{ bmEl.setPointerCapture(e.pointerId); }catch(err){}
+  bmEl.classList.add("drag"); bmSchedule();
+});
+bmEl.addEventListener("pointermove",function(e){ if(BM.drag){ BM.drag.y=e.clientY; bmSchedule(); } });
+function bmDrop(){
+  if(!BM.drag) return;
+  var y=BM.drag.y; BM.drag=null; bmEl.classList.remove("drag");
+  var vh=document.documentElement.clientHeight, B=bmBottomLine(vh), P=bmLineAt(y);
+  if(P && B){
+    if(P.bottom>=B.bottom-0.5){ P=B; BM.attached=true; } else BM.attached=false;
+    bmSet(P);
+  }
+  bmSchedule();
+}
+bmEl.addEventListener("pointerup",bmDrop);
+bmEl.addEventListener("pointercancel",bmDrop);
+bmEl.addEventListener("keydown",function(e){
+  var dir=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0; if(!dir) return;
+  e.preventDefault();
+  var A=BM.a?bmResolve(BM.a):null, B=bmBottomLine(document.documentElement.clientHeight); if(!A||!B) return;
+  var N=bmStep(A,dir); if(!N || N.bottom>B.bottom+0.5) return;
+  BM.attached=Math.abs(N.bottom-B.bottom)<1; bmSet(N);
+  var top=N.top-window.pageYOffset;
+  if(top<100 && window.scrollBy) window.scrollBy(0,top-130);   // keep it clear of the top bar
+  bmSchedule();
+});
+// Anything that can change where lines break invalidates the measurements: the window or the
+// column resizing (text size, font, language, images loading), and a <details> opening.
+function bmInvalidate(){ BM.ver++; bmSchedule(); }
+window.addEventListener("resize",bmInvalidate);
+if(typeof ResizeObserver==="function") new ResizeObserver(bmInvalidate).observe(content);
+content.addEventListener("toggle",bmInvalidate,true);
+
 /* ---------------- Cross-device sync (optional, Supabase) ----------------
    Progress lives in localStorage, so each browser has its own. When site/sync-config.js names a
    Supabase project, the Aa panel offers a nickname login: the nickname is the key to one row
@@ -905,12 +1138,26 @@ function syncNick(){ return SYNC_AVAILABLE?readSetting("sync_nick",""):""; }
 function syncCode(){ var n=syncNick(); return n?"u:"+n:""; }   // the row key
 function normalizeNick(v){ var n=String(v||"").trim().toLowerCase(); return /^[\p{L}\p{N}_.-]{3,32}$/u.test(n)?n:""; }
 var SLUGS=EN_BOOK.map(function(c){ return c.slug; });
+// The synced object holds two kinds of record per chapter: reading progress under the slug and the
+// bookmark under "bm:<slug>". Progress merges by "furthest wins"; a bookmark is a position the
+// reader moves on purpose (even backwards), so the most recently moved one wins.
+var SYNC_KEYS=SLUGS.concat(SLUGS.map(function(s){ return "bm:"+s; }));
+function isBmKey(k){ return k.indexOf("bm:")===0; }
+function storeKey(k){ return isBmKey(k)?k:"pos:"+k; }
 function cleanRec(r){
   if(!r || typeof r!=="object" || typeof r.p!=="number" || !(r.p>=0 && r.p<=100)) return null;
   var o={p:r.p, d:(r.d||r.p>=97)?1:0, i:(typeof r.i==="number"&&r.i>=0)?Math.floor(r.i):0, t:(typeof r.t==="number"&&r.t>0)?r.t:0};
   if(r.z) o.z=1;
   return o;
 }
+function cleanBm(r){
+  if(!r || typeof r!=="object") return null;
+  var t=(typeof r.t==="number"&&r.t>0)?r.t:0;
+  if(r.z) return {z:1, t:t};
+  if(typeof r.b!=="number" || !(r.b>=0) || typeof r.f!=="number" || !(r.f>=0 && r.f<=1)) return null;
+  return {b:Math.floor(r.b), f:r.f, t:t};
+}
+function cleanKey(k,r){ return isBmKey(k)?cleanBm(r):cleanRec(r); }
 function mergeRec(a,b){
   if(!a) return b; if(!b) return a;
   if(a.z || b.z){
@@ -921,24 +1168,36 @@ function mergeRec(a,b){
   var hi=b.p>a.p?b:a;
   return {p:hi.p, d:(a.d||b.d)?1:0, i:hi.i, t:Math.max(a.t,b.t)};
 }
+function mergeKey(k,a,b){
+  if(!isBmKey(k)) return mergeRec(a,b);
+  if(!a) return b; if(!b) return a;
+  return b.t>a.t?b:a;
+}
+function syncReadLocal(k){
+  var raw; try{ raw=localStorage.getItem(storeKey(k)); }catch(e){ return null; }
+  if(!raw) return null;
+  try{ return JSON.parse(raw); }catch(e){ return null; }
+}
 function syncLocal(){
-  var all={}; SLUGS.forEach(function(s){ var r=cleanRec(savedPos(s)); if(r) all[s]=r; }); return all;
+  bmFlush(true);                              // a bookmark moved a moment ago is not in storage yet
+  var all={}; SYNC_KEYS.forEach(function(k){ var r=cleanKey(k,syncReadLocal(k)); if(r) all[k]=r; }); return all;
 }
 function syncClean(data){
   var all={}; if(!data||typeof data!=="object") return all;
-  SLUGS.forEach(function(s){ var r=cleanRec(data[s]); if(r) all[s]=r; }); return all;
+  SYNC_KEYS.forEach(function(k){ var r=cleanKey(k,data[k]); if(r) all[k]=r; }); return all;
 }
 function syncMerge(x,y){
-  var out={}; SLUGS.forEach(function(s){ var r=mergeRec(x[s],y[s]); if(r) out[s]=r; }); return out;
+  var out={}; SYNC_KEYS.forEach(function(k){ var r=mergeKey(k,x[k],y[k]); if(r) out[k]=r; }); return out;
 }
 function syncSame(x,y){
-  return SLUGS.every(function(s){ return JSON.stringify(x[s]||null)===JSON.stringify(y[s]||null); });
+  return SYNC_KEYS.every(function(k){ return JSON.stringify(x[k]||null)===JSON.stringify(y[k]||null); });
 }
 function syncApply(merged,local){
-  SLUGS.forEach(function(s){
-    if(JSON.stringify(merged[s]||null)===JSON.stringify(local[s]||null)) return;
-    try{ localStorage.setItem("pos:"+s,JSON.stringify(merged[s])); }catch(e){}
-    updateNavProgress(s);
+  SYNC_KEYS.forEach(function(k){
+    if(JSON.stringify(merged[k]||null)===JSON.stringify(local[k]||null)) return;
+    try{ localStorage.setItem(storeKey(k),JSON.stringify(merged[k])); }catch(e){}
+    if(isBmKey(k)) bmReload(k.slice(3));
+    else updateNavProgress(k);
   });
 }
 function syncRpc(name,body){
