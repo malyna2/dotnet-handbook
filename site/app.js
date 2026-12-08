@@ -898,41 +898,41 @@ document.getElementById("wnOpen").addEventListener("click",function(){ wnHide();
 wnModal.addEventListener("click",function(e){ if(e.target===wnModal) wnHide(); });
 
 /* ---------------- Bookmark arrow ----------------
-   A red arrow in the left margin that marks the line you have read down to. A line is one visual
-   line of text (a wrapped paragraph line, a code line, a list line, a table row), and the arrow
-   only ever rests on a line that is fully on screen: the last one whose bottom edge is at or above
-   the bottom of the screen.
-   - It follows the bottom of the screen: scrolling down carries it down (eased, not jumped).
-   - Drag it (or press the up and down arrow keys while it has focus) to rest it on another line.
-     Then it stays with that line while the page scrolls, until the bottom of the screen meets it
+   A red arrow in the left margin that marks the block of text you have read down to. A block is one
+   top-level piece of the chapter: a heading, a paragraph, a list, a code block, a table, a note.
+   The arrow points at the block's first line and only ever rests on a block that is fully on
+   screen: the last one whose bottom edge is at or above the bottom of the screen.
+   - It follows the bottom of the screen: scrolling down carries it down, gliding to each new block.
+   - Drag it (or press the up and down arrow keys while it has focus) to rest it on another block.
+     Then it stays with that block while the page scrolls, until the bottom of the screen meets it
      again; from then on it follows downwards once more. Scrolling up never pulls it up with you.
-   - One bookmark per chapter, stored as "bm:<slug>" = {b: block index, f: place in the block, t}.
-     "f" is a fraction of the block's text, not a pixel or a line number, so the same place is found
-     again at another window width, text size or language. The sync code (below) carries it between
-     devices; the most recently moved one wins. */
+   - One bookmark per chapter, stored as "bm:<slug>" = {b: block index, f: 0, t}. A block index is
+     the same at any window width, text size or language, so the place is found again anywhere. ("f"
+     is kept at 0 for records written by the first version, which anchored to a line.) The sync code
+     (below) carries it between devices; the most recently moved one wins. */
 var bmEl=document.getElementById("bookmark");
-var BM={a:null, slug:"", attached:false, prevB:null, shown:null, raf:0, ver:0, t:0, dirty:false, saveT:0, drag:null};
+var BM={a:null, slug:"", attached:false, prevB:null, shown:null, lastT:0, raf:0, t:0, dirty:false, saveT:0, drag:null};
 var bmReduce=!!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function bmLoad(slug){
   var r; try{ r=JSON.parse(localStorage.getItem("bm:"+slug)||"null"); }catch(e){ r=null; }
   r=cleanBm(r);
   if(!r || r.z) return null;
-  return {b:r.b, f:r.f, t:r.t};
+  return {b:r.b, f:0, t:r.t};
 }
 function bmFlush(quiet){
   clearTimeout(BM.saveT);
   if(!BM.dirty || !BM.slug || !BM.a) return;
   BM.dirty=false;
-  try{ localStorage.setItem("bm:"+BM.slug, JSON.stringify({b:BM.a.b, f:BM.a.f, t:BM.t})); }catch(e){}
+  try{ localStorage.setItem("bm:"+BM.slug, JSON.stringify({b:BM.a.b, f:0, t:BM.t})); }catch(e){}
   if(!quiet) syncSchedule();
 }
 function bmOpen(c){
   clearTimeout(BM.saveT);
-  BM.dirty=false; BM.ver++; BM.drag=null;
+  BM.dirty=false; BM.drag=null;
   BM.slug=c.part==="__home__"?"":c.slug;
   BM.a=BM.slug?bmLoad(BM.slug):null;
   BM.t=BM.a?BM.a.t:0;
-  BM.attached=false; BM.prevB=null; BM.shown=null;
+  BM.attached=false; BM.prevB=null; BM.shown=null; BM.lastT=0;
   bmEl.hidden=true;
   bmSchedule();
 }
@@ -944,7 +944,7 @@ function bmForget(slug){
   }catch(e){}
   if(BM.slug===slug){
     clearTimeout(BM.saveT);
-    BM.a=null; BM.dirty=false; BM.attached=false; BM.prevB=null; BM.shown=null;
+    BM.a=null; BM.dirty=false; BM.attached=false; BM.prevB=null; BM.shown=null; BM.lastT=0;
     bmSchedule();
   }
 }
@@ -955,98 +955,61 @@ function bmReload(slug){
   bmSchedule();
 }
 function bmSet(P){
-  BM.a=bmAnchorOf(P); BM.t=Date.now(); BM.dirty=true;
+  BM.a={b:P.b, f:0, t:Date.now()}; BM.t=BM.a.t; BM.dirty=true;
   clearTimeout(BM.saveT); BM.saveT=setTimeout(bmFlush,600);
 }
 
-// The visual lines of one top-level block, as {o: text offset of the first letter, top, bottom}
-// relative to the block's own top (so they do not depend on scrolling). n is the block's text length.
-// Measured letter by letter, once per layout (BM.ver changes when the layout may have changed).
-function bmLines(block){
-  if(block._bmv===BM.ver) return block._bm;
-  var r0=block.getBoundingClientRect(), lines=[], n=0, cur=null;
+// Where one block sits in the document: its top and bottom, and the middle of its first line, where
+// the arrow points. A block with nothing to show (hidden, zero height) is not a place to rest.
+function bmFirstLine(block,r){
   if(document.createRange && document.createTreeWalker){
-    var walker=document.createTreeWalker(block,4), range=document.createRange(), node;   // 4 = text nodes
+    var walker=document.createTreeWalker(block,4), node;       // 4 = text nodes
     while((node=walker.nextNode())){
-      var s=node.data, par=node.parentNode, skip=!!(par && par.closest && par.closest("button"));
-      for(var i=0;i<s.length;i++,n++){
-        var code=s.charCodeAt(i);
-        if(skip || code<=32 || code===160) continue;
-        range.setStart(node,i); range.setEnd(node,i+1);
-        var rects=range.getClientRects(); if(!rects.length) continue;
-        var rc=rects[0], top=rc.top-r0.top, bottom=rc.bottom-r0.top;
-        if(!(bottom>top)) continue;
-        var mid=(top+bottom)/2, ln=null;
-        if(cur && mid>=cur.top && mid<=cur.bottom) ln=cur;
-        else for(var k=0;k<lines.length;k++){ if(mid>=lines[k].top && mid<=lines[k].bottom){ ln=lines[k]; break; } }
-        if(!ln){ ln={o:n, top:top, bottom:bottom}; lines.push(ln); }
-        else { if(top<ln.top) ln.top=top; if(bottom>ln.bottom) ln.bottom=bottom; }
-        cur=ln;
-      }
+      var par=node.parentNode;
+      if(!/\S/.test(node.data) || (par && par.closest && par.closest("button"))) continue;
+      var range=document.createRange(); range.selectNodeContents(node);
+      var rc=range.getClientRects()[0];
+      if(rc && rc.bottom>rc.top) return (rc.top+rc.bottom)/2-r.top;
     }
   }
-  // No text to measure (a picture, a rule, a hidden block): the whole block counts as one line.
-  if(!lines.length) lines.push({o:0, top:0, bottom:r0.bottom-r0.top});
-  block._bm={lines:lines, n:n}; block._bmv=BM.ver;
-  return block._bm;
+  return Math.min((r.bottom-r.top)/2, 14);
 }
-function bmPlace(b,block,L,j){
-  var base=block.getBoundingClientRect().top+window.pageYOffset, l=L.lines[j];
-  return {b:b, j:j, L:L, block:block, top:base+l.top, bottom:base+l.bottom, mid:base+(l.top+l.bottom)/2};
+function bmPlace(b){
+  var block=content.children[b]; if(!block) return null;
+  var r=block.getBoundingClientRect(); if(!(r.bottom>r.top)) return null;
+  var base=r.top+window.pageYOffset;
+  return {b:b, block:block, top:base, bottom:r.bottom+window.pageYOffset, mid:base+bmFirstLine(block,r), left:r.left};
 }
-function bmAnchorOf(P){
-  var L=P.L;
-  return {b:P.b, f:L.n>0?+((L.lines[P.j].o+0.5)/L.n).toFixed(7):0, t:BM.t};
+function bmResolve(a){ return bmPlace(a.b); }
+// First block whose bottom edge is below a height on screen (blocks are in reading order).
+function bmFirstBelow(y){
+  var kids=content.children, lo=0, hi=kids.length;
+  while(lo<hi){ var m=(lo+hi)>>1; if(kids[m].getBoundingClientRect().bottom>y) hi=m; else lo=m+1; }
+  return lo;
 }
-function bmResolve(a){
-  var block=content.children[a.b]; if(!block) return null;
-  var L=bmLines(block), t=Math.floor(a.f*L.n), j=0;
-  for(var k=0;k<L.lines.length;k++){ if(L.lines[k].o<=t) j=k; else break; }
-  return bmPlace(a.b,block,L,j);
-}
-// The last line whose bottom edge is on screen: where a bookmark that follows the reader rests.
-function bmBottomLine(vh){
-  var kids=content.children, n=kids.length; if(!n) return null;
-  var lo=0, hi=n;                                  // first block that ends below the screen
-  while(lo<hi){ var m=(lo+hi)>>1; if(kids[m].getBoundingClientRect().bottom>vh) hi=m; else lo=m+1; }
-  for(var b=Math.min(lo,n-1); b>=0; b--){
-    var block=kids[b], L=bmLines(block), top=block.getBoundingClientRect().top, best=-1;
-    for(var j=0;j<L.lines.length;j++){
-      var l=L.lines[j];
-      if(l.bottom-l.top>0 && top+l.bottom<=vh && (best<0 || l.bottom>L.lines[best].bottom)) best=j;
-    }
-    if(best>=0) return bmPlace(b,block,L,best);
+// The last block that is fully on screen: where a bookmark that follows the reader rests.
+function bmBottomBlock(vh){
+  var n=content.children.length; if(!n) return null;
+  for(var b=Math.min(bmFirstBelow(vh),n)-1; b>=0; b--){
+    var P=bmPlace(b);
+    if(P && P.bottom-window.pageYOffset<=vh) return P;
   }
   return null;
 }
-// The line whose middle is closest to a height on screen (where a dropped arrow lands).
-function bmLineAt(y){
-  var kids=content.children, n=kids.length; if(!n) return null;
-  var lo=0, hi=n;
-  while(lo<hi){ var m=(lo+hi)>>1; if(kids[m].getBoundingClientRect().bottom>y) hi=m; else lo=m+1; }
-  var best=null, bestD=1e9, sy=window.pageYOffset;
-  for(var b=Math.min(lo,n-1); b>=Math.max(0,lo-1); b--){
-    var block=kids[b], L=bmLines(block);
-    for(var j=0;j<L.lines.length;j++){
-      if(L.lines[j].bottom-L.lines[j].top<=0) continue;
-      var P=bmPlace(b,block,L,j), d=Math.abs(P.mid-sy-y);
-      if(d<bestD){ bestD=d; best=P; }
-    }
+// The block under a height on screen (or the nearer one when it falls in a gap): where a dropped arrow lands.
+function bmBlockAt(y){
+  var n=content.children.length; if(!n) return null;
+  var k=Math.min(bmFirstBelow(y),n-1), sy=window.pageYOffset, best=null, bestD=1e9;
+  for(var b=Math.max(0,k-1); b<=k; b++){
+    var P=bmPlace(b); if(!P) continue;
+    var d=y+sy<P.top?P.top-y-sy:(y+sy>P.bottom?y+sy-P.bottom:0);
+    if(d<bestD){ bestD=d; best=P; }
   }
   return best;
 }
-// The next visible line up (dir -1) or down (dir 1), across block boundaries.
+// The next visible block up (dir -1) or down (dir 1).
 function bmStep(P,dir){
-  var kids=content.children, b=P.b, j=P.j+dir;
-  while(b>=0 && b<kids.length){
-    var L=bmLines(kids[b]);
-    if(j>=0 && j<L.lines.length){
-      if(L.lines[j].bottom-L.lines[j].top>0) return bmPlace(b,kids[b],L,j);
-      j+=dir; continue;
-    }
-    b+=dir;
-    if(b>=0 && b<kids.length){ var N=bmLines(kids[b]); j=dir>0?0:N.lines.length-1; }
-  }
+  for(var b=P.b+dir; b>=0 && b<content.children.length; b+=dir){ var N=bmPlace(b); if(N) return N; }
   return null;
 }
 function bmSchedule(){
@@ -1057,12 +1020,12 @@ function bmUpdate(){
   var bars=56;
   if(!BM.slug || !content.children.length){ bmEl.hidden=true; return; }
   var vh=document.documentElement.clientHeight, sy=window.pageYOffset;
-  var B=bmBottomLine(vh); if(!B){ bmEl.hidden=true; return; }
-  var A=BM.a?bmResolve(BM.a):null, target;
+  var B=bmBottomBlock(vh); if(!B){ bmEl.hidden=true; return; }
+  var A=BM.a?bmResolve(BM.a):null, target, moving=false;
   if(BM.drag){
-    // Following the pointer; it never goes below the last fully visible line, nor under the top bar.
+    // Following the pointer; it never goes below the last fully visible block, nor under the top bar.
     var y=Math.max(bars+14, Math.min(BM.drag.y, B.mid-sy));
-    target=y+sy; BM.shown=target;
+    target=y+sy; BM.shown=target; BM.lastT=0;
   } else {
     if(!A){ bmSet(B); A=B; BM.attached=true; }
     else if(BM.attached){ if(B.bottom>A.bottom+0.5){ bmSet(B); A=B; } }
@@ -1073,18 +1036,22 @@ function bmUpdate(){
     }
     BM.prevB=B.bottom;
     target=A.mid;
-    if(BM.shown===null || bmReduce || Math.abs(target-BM.shown)>vh*1.5 || Math.abs(target-BM.shown)<0.5) BM.shown=target;
-    else BM.shown+=(target-BM.shown)*0.28;           // eased: the arrow glides to its new line
+    var gap=target-(BM.shown===null?target:BM.shown);
+    if(BM.shown===null || bmReduce || Math.abs(gap)>vh*1.5 || Math.abs(gap)<0.5){ BM.shown=target; BM.lastT=0; }
+    else {
+      // Time-based easing, so the glide takes the same time on a 60 Hz and a 144 Hz screen.
+      var now=Date.now(), dt=BM.lastT?Math.min(50,now-BM.lastT):16; BM.lastT=now;
+      BM.shown+=gap*(1-Math.exp(-dt/150)); moving=true;
+    }
   }
   var cy=BM.shown-sy;
   if(cy<bars+10 || cy>vh+4){ bmEl.hidden=true; }
   else {
     bmEl.hidden=false;
-    var blockLeft=(A||B).block.getBoundingClientRect().left;
-    var x=Math.max(0, Math.round(blockLeft-24));
+    var x=Math.max(0, Math.round((A||B).left-24));
     bmEl.style.transform="translate("+x+"px,"+(cy-18).toFixed(1)+"px)";
   }
-  if(BM.drag || BM.shown!==target) bmSchedule();
+  if(BM.drag || moving) bmSchedule();
 }
 bmEl.addEventListener("pointerdown",function(e){
   if(e.button>0) return;
@@ -1097,9 +1064,9 @@ bmEl.addEventListener("pointermove",function(e){ if(BM.drag){ BM.drag.y=e.client
 function bmDrop(){
   if(!BM.drag) return;
   var y=BM.drag.y; BM.drag=null; bmEl.classList.remove("drag");
-  var vh=document.documentElement.clientHeight, B=bmBottomLine(vh), P=bmLineAt(y);
+  var vh=document.documentElement.clientHeight, B=bmBottomBlock(vh), P=bmBlockAt(y);
   if(P && B){
-    if(P.bottom>=B.bottom-0.5){ P=B; BM.attached=true; } else BM.attached=false;
+    if(P.bottom>=B.bottom-0.5 || P.b>B.b){ P=B; BM.attached=true; } else BM.attached=false;
     bmSet(P);
   }
   bmSchedule();
@@ -1109,16 +1076,15 @@ bmEl.addEventListener("pointercancel",bmDrop);
 bmEl.addEventListener("keydown",function(e){
   var dir=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0; if(!dir) return;
   e.preventDefault();
-  var A=BM.a?bmResolve(BM.a):null, B=bmBottomLine(document.documentElement.clientHeight); if(!A||!B) return;
+  var A=BM.a?bmResolve(BM.a):null, B=bmBottomBlock(document.documentElement.clientHeight); if(!A||!B) return;
   var N=bmStep(A,dir); if(!N || N.bottom>B.bottom+0.5) return;
   BM.attached=Math.abs(N.bottom-B.bottom)<1; bmSet(N);
   var top=N.top-window.pageYOffset;
   if(top<100 && window.scrollBy) window.scrollBy(0,top-130);   // keep it clear of the top bar
   bmSchedule();
 });
-// Anything that can change where lines break invalidates the measurements: the window or the
-// column resizing (text size, font, language, images loading), and a <details> opening.
-function bmInvalidate(){ BM.ver++; bmSchedule(); }
+// Layout changes (window or column resizing, text size, font, images loading) move blocks.
+function bmInvalidate(){ bmSchedule(); }
 window.addEventListener("resize",bmInvalidate);
 if(typeof ResizeObserver==="function") new ResizeObserver(bmInvalidate).observe(content);
 content.addEventListener("toggle",bmInvalidate,true);
