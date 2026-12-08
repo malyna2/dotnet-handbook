@@ -12,7 +12,7 @@ devices* row.
 - **There is no password, on purpose.** The nickname is the key of one row (`u:<nick>`); anyone
   who types it sees and writes that progress, and the server confirms whether a nickname exists.
   That is acceptable for reading progress only. Do not put anything else behind this scheme.
-- Only per-chapter progress (`pos:*`: percent, finished, resume block, timestamp) and the per-chapter bookmark arrow (`bm:*`: block index, place in the block, timestamp) are stored.
+- Only per-chapter progress (`pos:*`: percent, finished, resume block, timestamp) and the per-chapter bookmark arrow (`bm:*`: block index, timestamp) are stored.
   Language, theme, What's New marks and everything else stay local.
 - Merging is done in the browser: the larger percentage wins, *finished* is sticky, and a reset
   is a dated zero record that beats older progress. A bookmark is a position the reader moves on purpose, so the most recently moved one wins (a reset leaves a dated tombstone for it too). `sync_put` compares a version number, so two

@@ -34670,7 +34670,7 @@ This page is the handbook's changelog. When a new release lands, a popup announc
 
 **🔧 Site & functionality**
 
-- A red bookmark arrow in the left margin now rests on the last line that is fully on screen and follows the bottom of the screen as you scroll down; drag it (or focus it and press ↑ ↓) to rest it on another line, and it stays there until the bottom of the screen meets it again.
+- A red bookmark arrow in the left margin now points at the last block of text (paragraph, list, code block, table) that is fully on screen and glides down with the bottom of the screen as you scroll; drag it (or focus it and press ↑ ↓) to rest it on another block, and it stays there until the bottom of the screen meets it again.
 - Each chapter keeps its own bookmark, it survives a change of window width, text size or language, and it syncs between your devices with the rest of your progress; Reset progress removes it.
 
 ## Release — December 3, 2026
