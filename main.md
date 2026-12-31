@@ -83,7 +83,7 @@ Before an interview, reread [Part 1 · Pay Attention To](#part-1-pay-attention-t
 
 # Chapter 1: C# Essentials
 
-_⏱️ Estimated read time: ~1 h 20 min · 10650 words (study pace)_
+_⏱️ Estimated read time: ~1 h 25 min · 11290 words (study pace)_
 
 Two facts explain most of what everyday C# does: what an assignment copies, what `==` compares, which method a call through a base class runs, where a null still gets past the compiler, when a LINQ query runs, what a lambda captures. A variable holds either a value or a reference to a shared object. And the compiler turns many lines into something else: an operator or a method picked from the variable's declared type, a hidden object that holds captured variables, a state machine that runs later.
 
@@ -545,6 +545,57 @@ string desc = data switch
 
 The `switch` *expression* (distinct from the older `switch` statement) returns a value, is exhaustive-checked by the compiler, and reads top-to-bottom with the first match winning.
 
+## Union Types and Closed Hierarchies (C# 15)
+
+Exhaustiveness checking only helps when the compiler knows every possibility. An enum can hold any integer and an ordinary base class can gain a subclass anywhere, so a `switch` over either needs a `_` arm, and that arm silently swallows the case somebody adds next year. C# 15, the default for projects that target .NET 11, adds two ways to close the list.
+
+A **union type** is a value that is exactly one of the types you name. The case types need nothing in common:
+
+```csharp
+public record Order(int Id, decimal Total);
+public record OutOfStock(string Sku);
+public record PaymentDeclined(string Reason);
+
+public union PlaceOrderResult(Order, OutOfStock, PaymentDeclined);
+
+static string Describe(PlaceOrderResult result) => result switch
+{
+    Order o           => $"order {o.Id} placed",
+    OutOfStock s      => $"{s.Sku} is out of stock",
+    PaymentDeclined d => $"payment declined: {d.Reason}",
+};                                                        // no `_` arm: the compiler checks the list
+
+PlaceOrderResult placed = new Order(42, 99.90m);          // implicit conversion from a case type
+```
+
+A **closed hierarchy** does the same for a family of types with a shared base. `closed` makes the class abstract and allows direct subtypes only in its own assembly:
+
+```csharp
+public closed record DeliveryState;                       // subtypes only in this assembly
+public sealed record Packing : DeliveryState;
+public sealed record Shipped(string TrackingNumber) : DeliveryState;
+public sealed record Delivered(DateOnly At) : DeliveryState;
+```
+
+Add a fourth case to either and every `switch` without it reports CS8509, *the switch expression does not handle all possible values*. That is only a warning by default, so set `<WarningsAsErrors>CS8509</WarningsAsErrors>` to make a forgotten case break the build. Leave out the `_` arm: it accepts any new case and turns the check off.
+
+| You have | Use |
+|---|---|
+| Unrelated types that are alternatives, such as a method's possible outcomes | `union` |
+| A family with shared members, or whose cases you also handle through the base type | `closed` class or record |
+| Named constants with no data of their own | `enum`, still with a `_` arm that throws |
+| A type other assemblies are meant to extend | An interface or an ordinary base class |
+
+> **Pay attention.** **A union is a struct around an `object?`, and three surprises follow.**
+>
+> - **`default` holds no case.** An unset field or a new array element of a union type contains `null`. The `switch` above compiles without a warning and throws `SwitchExpressionException` on it. Where a default can reach the `switch`, add a `null` arm rather than `_`.
+> - **Value-type cases are boxed.** `union Reading(int, string)` allocates for each `int`, the cost described in [Boxing and Unboxing](#boxing-and-unboxing-the-hidden-tax). In a hot path, keep a plain struct or write a custom union type.
+> - **JSON carries no discriminator.** `System.Text.Json` writes only the active case: `{"Sku":"SKU-7"}`. Writing works, but reading back a union with two object cases throws `JsonException`, because nothing says which case it was. Configure a classifier with `[JsonUnion]`, or keep unions inside the process and give the wire format an explicit `type` field.
+
+In a public library, adding a case is a breaking change. Consumers get the warning when they recompile; one that doesn't recompile throws at run time.
+
+On .NET 10, the usual substitute is an abstract record with sealed nested records and a final `_ => throw` arm: the same shape, with the missing case found at run time instead of at compile time.
+
 ## Nullable Reference Types
 
 **Nullable reference types (NRT)**, enabled with `<Nullable>enable</Nullable>` (the default in new projects since .NET 6), flip C#'s default: a plain `string` is *non-nullable*, `string?` allows null, and the compiler's *flow analysis* warns when you might dereference a null.
@@ -899,7 +950,7 @@ customer?.Email = LoadEmail();   // when customer is null, LoadEmail() is never 
 
 Compound assignment such as `+=` works the same way; `++` and `--` don't.
 
-> **Where the language is heading.** C# 13 (.NET 9) added **params collections** (`params` accepts `Span<T>`, `ReadOnlySpan<T>` and other collection types, not just arrays) and `lock` support for .NET 9's dedicated `System.Threading.Lock` type. C# 14 ships with .NET 10, the current LTS. Besides `field`, **extension members** and null-conditional assignment, it brings implicit conversions between arrays, `Span<T>` and `ReadOnlySpan<T>`, `nameof` on unbound generic types (`nameof(List<>)`), modifiers such as `out` on lambda parameters without declared types, partial constructors and events, and user-defined compound assignment operators. C# 15 ships with .NET 11, an STS release at release candidate 2 since October 13, 2026 and supported from November 10, 2026. Its documentation lists union types, `closed` class hierarchies (a `switch` that handles every derived type needs no default arm), extension indexers, arguments in collection expressions (`[with(capacity: 100), ..items]`), labeled `break` and `continue`, and the first step of new memory-safety rules for unsafe code. [The appendix](#appendix-net-version-comparison-cheat-sheet) has the full version timeline.
+> **Where the language is heading.** C# 13 (.NET 9) added **params collections** (`params` accepts `Span<T>`, `ReadOnlySpan<T>` and other collection types, not just arrays) and `lock` support for .NET 9's dedicated `System.Threading.Lock` type. C# 14 ships with .NET 10, the current LTS. Besides `field`, **extension members** and null-conditional assignment, it brings implicit conversions between arrays, `Span<T>` and `ReadOnlySpan<T>`, `nameof` on unbound generic types (`nameof(List<>)`), modifiers such as `out` on lambda parameters without declared types, partial constructors and events, and user-defined compound assignment operators. C# 15 shipped with .NET 11, an STS release, on November 10, 2026. Besides [union types and closed hierarchies](#union-types-and-closed-hierarchies-c-15), it adds extension indexers, arguments in collection expressions (`[with(capacity: 100), ..items]`), labeled `break` and `continue`, and, still in preview, the first step of new memory-safety rules for unsafe code. [The appendix](#appendix-net-version-comparison-cheat-sheet) has the full version timeline.
 
 ## Prove it
 
@@ -1022,6 +1073,9 @@ Both pass by reference. `ref` requires the variable to be initialized *before* t
 
 **`IEnumerable<T>` vs `IQueryable<T>`?**
 `IEnumerable` executes in memory with LINQ-to-Objects — the whole sequence is pulled and filtered client-side. `IQueryable` builds an expression tree that a provider (EF Core) translates to SQL, so filtering happens in the database. Accidentally forcing `IQueryable` to `IEnumerable` early (e.g. calling `.ToList()` then `.Where()`) drags the whole table into memory.
+
+**Union type, closed hierarchy or enum?**
+All three name a fixed set, but only the first two let the compiler prove that a `switch` is complete. A C# 15 `union` holds exactly one of several otherwise unrelated types; a `closed` class restricts direct subtypes to its own assembly and suits cases that share members. An enum carries no data and can hold any integer, so it still needs a `_` arm. A `union` is a struct, so its `default` contains no case and must be handled as `null`.
 
 **What is deferred execution?**
 LINQ query operators don't run when defined — they run when enumerated (`foreach`, `ToList`, `Count`). The query captures variables by reference, so results reflect state at *enumeration* time, and enumerating twice runs it twice. Materialize with `ToList()` when you need a stable snapshot or to avoid re-querying.
@@ -1562,7 +1616,7 @@ Overlapping subproblems (the same smaller question recurs) and optimal substruct
 
 # Chapter 3: How .NET Runs Your Code
 
-_⏱️ Estimated read time: ~35 min · 5375 words (study pace)_
+_⏱️ Estimated read time: ~35 min · 5390 words (study pace)_
 
 This chapter explains the machinery around your code that every .NET service shares: where the runtime puts what you allocate and how the garbage collector gets it back, how settings reach your classes, how the dependency-injection container builds and disposes your objects, and how the Generic Host starts and stops the application. With it you can explain why memory climbs and comes back, why a misspelt setting fails silently, and why a `Scoped` service inside a singleton serves stale data to every request.
 
@@ -1862,11 +1916,11 @@ Microsoft ships a **new major .NET version every November**, on a predictable ca
 
 Both tracks follow the same engineering and release process; the difference is purely the **support window**. The last six months of each window are *maintenance*: security fixes only. Patches ship monthly, on Patch Tuesday.
 
-Versions and their dates, as of October 2026 (`releases-index.json` in the `dotnet/core` repository; [the appendix](#appendix-net-version-comparison-cheat-sheet) has what each version added):
+Versions and their dates, as of December 2026 (`releases-index.json` in the `dotnet/core` repository; [the appendix](#appendix-net-version-comparison-cheat-sheet) has what each version added):
 
-- **.NET 8** (LTS, Nov 2023) and **.NET 9** (STS, Nov 2024) — both in maintenance; support for both ends on **November 10, 2026**. The longer STS window is why they end together.
+- **.NET 8** (LTS, Nov 2023) and **.NET 9** (STS, Nov 2024) — both **out of support since November 10, 2026**: no more patches. The longer STS window is why they ended together.
 - **.NET 10** (LTS, Nov 2025) — the active long-term-support release, supported until **November 14, 2028**; the target for anything new.
-- **.NET 11** (STS) — at release candidate (RC1, September 2026, supported in production as "go-live"); GA is due in November 2026.
+- **.NET 11** (STS, Nov 2026) — the newest release, also supported until **November 14, 2028**. It gives you new features, not more time: its two-year window closes on the same day as .NET 10's three-year one.
 
 > **Best practice for teams:** standardize on **LTS releases** for products with long maintenance horizons — you get three years before a forced upgrade and a smaller upgrade treadmill. Choose **STS** only when you specifically need a feature that shipped there. Whatever you pick, plan upgrades *before* the support window closes: running on an out-of-support runtime means no security patches, which is an audit and compliance problem.
 
@@ -2045,7 +2099,7 @@ It starts a graceful shutdown: it calls `StopAsync` on each hosted service, and 
 
 # Chapter 4: Async Essentials
 
-_⏱️ Estimated read time: ~45 min · 6258 words (study pace)_
+_⏱️ Estimated read time: ~45 min · 6620 words (study pace)_
 
 This chapter is about what `async` and `await` do to three things: the thread, the exception and the work that is waiting. Every async outage in production is one of those three going wrong. One mechanism ties it together: **`await` hands the thread back and parks the rest of the method on the task, and the task is the only thing that carries the result or the exception back.**
 
@@ -2173,6 +2227,36 @@ Anything with this shape is awaitable — a `GetAwaiter()` whose result has `IsC
 > - **That thread has no caller above it.** The exception is unhandled, and the runtime terminates the process: in a web app every request dies, not just the one that failed.
 >
 > Return `Task`. `async void` is legal only for event handlers, whose signature the framework fixes, and their body should catch everything itself.
+
+### Runtime Async (.NET 11)
+
+.NET 11 can do this job in the runtime instead. With **Runtime Async** the compiler emits a nearly ordinary method, and at an `await` that has to wait, the runtime itself saves the locals and the resume point. .NET 11's own libraries are built this way, so you already run it underneath your code. For your own projects it is a preview feature that you switch on:
+
+```xml
+<PropertyGroup>
+  <TargetFramework>net11.0</TargetFramework>
+  <Features>runtime-async=on</Features>
+</PropertyGroup>
+```
+
+The visible gain is the live stack that a debugger, a profiler or `new StackTrace()` shows. The same three nested `async` calls, before the first suspension:
+
+```
+compiler state machine (default)      runtime-async=on
+13 frames                             4 frames
+  <LoadAsync>d__0.MoveNext              Service.LoadAsync
+  AsyncMethodBuilderCore.Start          Endpoint.HandleAsync
+  AsyncTaskMethodBuilder.Start          Program.<Main>$
+  Service.LoadAsync                     Program.<Main>
+  <HandleAsync>d__0.MoveNext
+  ... 8 more
+```
+
+**What stays the same is everything else in this chapter.** `await` still releases the thread, `ConfigureAwait` still chooses where to resume, exceptions still travel through the `Task`, and blocking on `.Result` still starves the pool.
+
+> **Gotcha.** Runtime Async doesn't bring the callers back after a real wait. Once `LoadAsync` resumes on a pool thread, its stack starts at the timer or socket that woke it, in both modes: whoever awaits it is a continuation stored on the task, not a frame. To see who is waiting for whom, you still need an async-aware view in the debugger or profiler, or a distributed trace.
+
+> **Best practice.** Turn it on in one service first, and compare throughput, allocations and the parts that read stacks or rely on `AsyncLocal<T>`. Don't rewrite code for it: the switch is a build setting, and removing it is the rollback.
 
 ## SynchronizationContext and ConfigureAwait
 
@@ -2745,6 +2829,11 @@ Multithreading uses multiple threads to do work in parallel (CPU-bound). Async i
 **`Task` vs `ValueTask` — when `ValueTask`?**
 `Task` is a heap-allocated reference type; every async call allocates one. `ValueTask` avoids that allocation when the result is *often already available* synchronously (cache hits, buffered reads). Use it in hot, high-frequency APIs where most calls complete synchronously. Don't await a `ValueTask` twice or store it — it's single-consumption. [Task vs ValueTask](#task-vs-valuetask) in Chapter 17 has the rules.
 
+**What does Runtime Async in .NET 11 change?**
+Who builds the suspension machinery. Instead of the compiler rewriting each `async` method into a state machine, the runtime saves and restores the method at an `await`. Live stacks lose the infrastructure frames and overhead can drop; the semantics of `await`, `ConfigureAwait`, exceptions and cancellation don't change. .NET 11's libraries are compiled with it, and your own project opts in with `<Features>runtime-async=on</Features>`, still a preview feature.
+
+**Red flag:** "It makes blocking on `.Result` safe" — a blocked thread is still blocked, whoever wrote the state machine.
+
 **What does `ConfigureAwait(false)` do and where?**
 It tells the continuation not to resume on the captured synchronization context, resuming on a thread-pool thread instead. Use it in library code to avoid deadlocks and unnecessary context hops. In ASP.NET Core there's no sync context, so it matters less there, but it's still good hygiene for reusable libraries.
 
@@ -2774,7 +2863,7 @@ Asynchronous streaming — `await foreach` over items produced with latency (pag
 
 # Chapter 5: HTTP and Web APIs
 
-_⏱️ Estimated read time: ~1 h 10 min · 10335 words (study pace)_
+_⏱️ Estimated read time: ~1 h 15 min · 10551 words (study pace)_
 
 Most bugs that reach production in a web service are not really *code* bugs. They are network bugs wearing a code costume: a call that works on your laptop times out under load, a service that handled a thousand requests per second starts throwing `SocketException`, an endpoint answers `200` while its client sees a failure.
 
@@ -3342,6 +3431,27 @@ public class CreateProductRequest
 
 With `[ApiController]`, a failing model automatically produces a `400 Bad Request` with a validation `ProblemDetails` payload — you never write `if (!ModelState.IsValid)`. Minimal APIs validate nothing by default. Since .NET 10, `builder.Services.AddValidation()` runs the same DataAnnotations (and `IValidatableObject`) on query, header and body parameters and answers `400` with the error details; before that, validate manually or with a filter.
 
+A rule that needs I/O, such as "is this email taken?", used to force you out of attributes, because `ValidationAttribute.IsValid` is synchronous and a database call inside it blocks a pool thread. .NET 11 adds `AsyncValidationAttribute` (and `IAsyncValidatableObject` for rules across several properties), which `AddValidation()` awaits:
+
+```csharp
+public sealed class UniqueEmailAttribute : AsyncValidationAttribute
+{
+    protected override async Task<ValidationResult?> IsValidAsync(
+        object? value, ValidationContext context, CancellationToken cancellationToken)
+    {
+        var users = context.GetRequiredService<IUserDirectory>();
+        return value is string email && await users.ExistsAsync(email, cancellationToken)
+            ? new ValidationResult("That email is already registered.")
+            : ValidationResult.Success;
+    }
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext context) =>
+        throw new InvalidOperationException("This rule does I/O; validate it asynchronously.");
+}
+```
+
+> **Pitfall.** Such a check improves the error message; it doesn't guarantee uniqueness. Two requests can both see "not taken" and both insert. The guarantee is a unique index in the database, so keep it and map its violation to `409 Conflict`.
+
 > **Pay attention.** **The automatic `400` is an action filter, so your action never runs.** `[ApiController]` adds a filter that checks `ModelState` after binding and before the action: a breakpoint in the action never hits, and a log line in it never prints. Binding failures land in the same place: an unparseable body or a wrong JSON type is a `400` from that filter, not an exception. To change the response shape, configure `ApiBehaviorOptions.InvalidModelStateResponseFactory`, rather than adding `if (!ModelState.IsValid)` checks that can never be reached.
 
 ### FluentValidation
@@ -3619,6 +3729,8 @@ The middleware rewrites `HttpContext.Connection.RemoteIpAddress` and `Request.Sc
 **REST** is a set of constraints, not a law, but a few principles pay dividends: model your API around **resources** (nouns), not actions; use the HTTP **methods** for intent (GET read, POST create, PUT replace, PATCH partial update, DELETE remove) with the safety and idempotency they promise ([HTTP Methods and Idempotency](#http-methods-and-idempotency)); and let the **status code** carry the outcome ([Status Codes and Headers That Matter](#status-codes-and-headers-that-matter)).
 
 **OpenAPI/Swagger** documents your API in a machine-readable contract. .NET now ships built-in OpenAPI document generation (`AddOpenApi` / `MapOpenApi`); Swagger UI or Scalar renders it for humans. Rich metadata (`WithName`, `Produces`, XML comments, `TypedResults`) makes the generated spec — and any client SDKs generated from it — accurate. [Chapter 6](#chapter-6-frontend-essentials) generates a TypeScript client from it.
+
+> **Gotcha.** Upgrading to .NET 11 changes the document: `AddOpenApi` now emits **OpenAPI 3.2** by default, and a client generator or gateway that only reads 3.1 may reject it. Pin the version (`options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1`) until your tools catch up. An endpoint that returns a C# 15 [union](#union-types-and-closed-hierarchies-c-15) is described with `anyOf` and answers `200` for every case, so use `TypedResults` when the outcomes need different status codes.
 
 Once clients depend on that contract, changing it safely is its own discipline: what counts as a breaking change, how to version, and how to avoid needing a new version at all are in [API Versioning & Backward Compatibility](#api-versioning-backward-compatibility) in Chapter 22.
 
@@ -5026,7 +5138,7 @@ LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1, at the 75th percentile of real visit
 
 # Chapter 7: Data Access
 
-_⏱️ Estimated read time: ~1 h 45 min · 15517 words (study pace)_
+_⏱️ Estimated read time: ~1 h 45 min · 15606 words (study pace)_
 
 Flawless business logic doesn't survive a data layer that fires a thousand queries where one would do, scans an index it was meant to seek, or loses one user's update under another's.
 
@@ -5925,9 +6037,11 @@ Each migration records what changed and how to reverse it, and EF tracks which h
 
 The strategic question is *when* migrations run in your pipeline. Options:
 
-- **`context.Database.Migrate()` on app startup** — simplest, but risky at scale. Since EF Core 9, `Migrate()` and `MigrateAsync()` take a database-wide lock before applying anything (`sp_getapplock` on SQL Server; on SQLite a row in a `__EFMigrationsLock` table, which a killed process can leave behind), so instances that start together queue instead of corrupting the schema. The lock doesn't remove the other costs: every instance needs DDL rights at runtime, every instance waits while one migrates (long enough, on a big table, for start-up probes to restart them), a failed migration takes the whole deployment down, and since EF Core 9 `Migrate()` throws when the model has changes no migration covers. On EF Core 8 and earlier there is no lock, and simultaneous starts really do race.
+- **`context.Database.Migrate()` on app startup** — simplest, but risky at scale. Since EF Core 9, `Migrate()` and `MigrateAsync()` take a database-wide lock before applying anything (`sp_getapplock` on SQL Server; on SQLite a row in a `__EFMigrationsLock` table, which a killed process can leave behind), so instances that start together queue instead of corrupting the schema. The lock doesn't remove the other costs: every instance needs DDL rights at runtime, every instance waits while one migrates (long enough, on a big table, for start-up probes to restart them), a failed migration takes the whole deployment down, and since EF Core 9 `Migrate()` throws when the model has changes no migration covers. EF Core 11 also throws when it finds no migrations at all, which usually means the wrong migrations assembly. On EF Core 8 and earlier there is no lock, and simultaneous starts really do race.
 - **A dedicated deployment step** — generate an idempotent SQL script (`dotnet ef migrations script --idempotent`) and run it as an explicit, gated CI/CD stage before the new app version goes live. This is the safest, most auditable approach for production.
 - **Standalone migration tools — DbUp or Flyway** — apply plain, hand-written, ordered SQL scripts. Teams that want full control over the exact SQL (and want DBAs to review it) often prefer these over EF's generated migrations. **DbUp** is a .NET library; **Flyway** is a language-agnostic tool. Both track applied scripts in a metadata table, just like EF.
+
+> **Gotcha — two branches, two migrations.** Each migration is a diff against the model snapshot, so two branches that each add one can merge cleanly and still leave a snapshot that matches neither. EF Core 11 writes the latest migration's ID into the snapshot, which turns that silent divergence into a merge conflict. Resolve it by deleting your migration, merging, and generating it again, not by keeping both lines.
 
 > **Best practice:** Make schema changes **backward compatible** so the old and new app versions can run against the new schema at once during a rolling deploy. Add a nullable column now; make it required in a *later* migration after all code writes to it. This "expand then contract" approach lets you deploy schema and code independently with zero downtime; [Chapter 18](#migrations-at-scale-zero-downtime) does it on tables too big to lock.
 
@@ -7026,7 +7140,7 @@ Fast, isolated/independent (no order dependence, no shared state), deterministic
 
 # Chapter 9: Exceptions, Logging and First Diagnosis
 
-_⏱️ Estimated read time: ~1 h 15 min · 12806 words (study pace)_
+_⏱️ Estimated read time: ~1 h 15 min · 12873 words (study pace)_
 
 Every service fails, and what decides how fast a failure gets fixed is the trail it leaves: one log entry carrying the whole exception, a response that tells the caller what they can do about it, and one id that joins the two.
 
@@ -7431,7 +7545,7 @@ The status code carries the most important piece of information, so choose it de
 
 ### Process-Level Safety Nets
 
-**`BackgroundService`.** Since .NET 6, an unhandled exception in `ExecuteAsync` stops the **entire host** by default (`BackgroundServiceExceptionBehavior.StopHost`) — a deliberate change, because the previous behavior silently killed the service and left the process running as a hollow shell that looked healthy to every probe. Keep that default and put your `try`/`catch` *inside* the loop, so one bad message does not take down the worker while a genuinely broken worker still takes down the host and lets the orchestrator restart it. The `QueueProcessor` in [The Generic Host and Background Services](#the-generic-host-and-background-services) (Chapter 3) has exactly that shape: the loop body is the per-item boundary. Filter its cancellation catch with `when (stoppingToken.IsCancellationRequested)`, for the reason given under *The Mechanics That Bite*. [Background Processing in .NET](#background-processing-in-net) in Chapter 11 covers the worker itself.
+**`BackgroundService`.** Since .NET 6, an unhandled exception in `ExecuteAsync` stops the **entire host** by default (`BackgroundServiceExceptionBehavior.StopHost`) — a deliberate change, because the previous behavior silently killed the service and left the process running as a hollow shell that looked healthy to every probe. Keep that default and put your `try`/`catch` *inside* the loop, so one bad message does not take down the worker while a genuinely broken worker still takes down the host and lets the orchestrator restart it. On .NET 10 and earlier that crash ends with **exit code 0**, because `RunAsync` completes normally, so anything that restarts only on failure (a Kubernetes Job, `restart: on-failure` in Compose, systemd's `Restart=on-failure`) takes it for a clean finish. On .NET 11 `RunAsync` rethrows the worker's exception and the process exits with a failure code. Before .NET 11, set `Environment.ExitCode = 1` where you log the fatal error. The `QueueProcessor` in [The Generic Host and Background Services](#the-generic-host-and-background-services) (Chapter 3) has exactly that shape: the loop body is the per-item boundary. Filter its cancellation catch with `when (stoppingToken.IsCancellationRequested)`, for the reason given under *The Mechanics That Bite*. [Background Processing in .NET](#background-processing-in-net) in Chapter 11 covers the worker itself.
 
 **`AppDomain.CurrentDomain.UnhandledException`** fires for exceptions escaping any thread. It is a *last-chance logger*, not a handler: you cannot prevent the process from terminating, and you have limited time before it dies — use it to flush a final log entry, nothing more. **`TaskScheduler.UnobservedTaskException`** fires when a faulted `Task` is garbage-collected without anyone having observed its exception. Since .NET 4.5 that no longer crashes the process, which means these failures are entirely silent by default; subscribing to the event is one of the highest-value ten-line additions you can make to a service, because it is how you discover the fire-and-forget `_ = DoWorkAsync();` calls that have been failing in production for months.
 
@@ -8010,7 +8124,7 @@ Measure first: a trace shows the critical path, the chain of waits the request c
 
 # Chapter 10: Design Basics
 
-_⏱️ Estimated read time: ~1 h 25 min · 11941 words (study pace)_
+_⏱️ Estimated read time: ~1 h 30 min · 12021 words (study pace)_
 
 This chapter is about design judgment: the force that pushes you toward a design, the cost the design extracts, and the point at which the cure becomes worse than the disease.
 
@@ -8727,6 +8841,8 @@ return result.IsSuccess
 
 > **Result or exception?** A `Result<T>` makes an expected failure part of the contract: you can't tell that `Order Process()` might fail without reading its body, but `Result<Order> Process()` says so. Exceptions stay for the exceptional, where continuing is worse than stopping. [Exceptions vs Result, Settled Properly](#exceptions-vs-result-settled-properly) in Chapter 9 weighs the trade, with measured costs. Libraries such as **FluentResults** and **CSharpFunctionalExtensions** provide production-ready implementations.
 
+> **On .NET 11, name the failures.** `Result<T>` says *that* a call can fail; a C# 15 union says *how*: `union PlaceOrderResult(Order, OutOfStock, PaymentDeclined)` puts each outcome in the signature, and the compiler reports the caller that forgets one. Use it where callers react differently to each failure, and keep `Result<T>` where they only pass the error along, because `Then` chains need one common error type. [Union Types and Closed Hierarchies](#union-types-and-closed-hierarchies-c-15) in Chapter 1 has the mechanism and its traps.
+
 ### Null Object & Guard Clauses (brief)
 
 - **Null Object:** Instead of returning `null` and forcing callers to null-check, return a benign object that implements the interface and does nothing. A `NullLogger` that silently discards messages lets callers log unconditionally without `if (logger is not null)`. It replaces scattered null checks with polymorphism — but use it only where "do nothing" is genuinely correct behavior, not to paper over a missing value that callers *should* handle.
@@ -9187,7 +9303,7 @@ Nine principles for deciding which class gets a responsibility: Information Expe
 
 # Chapter 11: Messaging and Background Work
 
-_⏱️ Estimated read time: ~1 h · 8509 words (study pace)_
+_⏱️ Estimated read time: ~1 h · 8505 words (study pace)_
 
 Sooner or later a request has to do something it shouldn't wait for: send an email, notify another service, build a report that takes minutes. Doing it inline couples the user's latency, and the request's success, to work that has no business being on the hot path.
 
@@ -9401,7 +9517,7 @@ A FIFO queue hands messages out in order; nothing makes them *finish* in order. 
 
 Writing raw broker client code (the RabbitMQ `IModel`, Kafka's consumer loop) is tedious and error-prone. **MassTransit** is the dominant .NET abstraction layer. It gives you a broker-agnostic API, built-in retry/redelivery, the outbox (later in this chapter), sagas ([Chapter 20](#chapter-20-distributed-systems)), and serialization — while letting you swap RabbitMQ for Azure Service Bus with a config change.
 
-> **A note on licensing (2025):** In 2025 the MassTransit team announced that v9 will ship under a **commercial license** (official release expected around early 2026), with **v8 remaining the last broadly free OSS version** (Apache 2.0), maintained through the transition. That complicates the old "default free choice" framing, so give more weight to the alternatives when starting new projects: **NServiceBus** is also commercial, while **Rebus** and **Wolverine** are OSS — as are the raw broker client libraries. The concepts in this chapter transfer to all of them.
+> **A note on licensing:** MassTransit **v9 is a commercial product** and is what NuGet now offers by default; **v8 is the last free version** (Apache 2.0). An unattended "update all packages" therefore changes your license as well as your code, so pin the major version until someone has decided. For new projects, weigh the alternatives: **NServiceBus** is also commercial, while **Rebus** and **Wolverine** are OSS — as are the raw broker client libraries. The concepts in this chapter transfer to all of them.
 
 Let's define a message contract. In MassTransit, an interface or record shared between publisher and consumer *is* the contract.
 
@@ -18425,7 +18541,7 @@ The four worked designs above are the answers, and each one's *hard parts* are w
 
 # Chapter 24: Working with Legacy & Brownfield Code
 
-_⏱️ Estimated read time: ~45 min · 7217 words (study pace)_
+_⏱️ Estimated read time: ~45 min · 7572 words (study pace)_
 
 Most professional work happens on systems that already exist, and the senior skill is changing them safely while understanding only a slice.
 
@@ -18872,14 +18988,30 @@ Every one of those has an expiry date set by somebody else. You did not agree to
 
 ### The current, dated example
 
-.NET's cadence is one new major version every November, with even-numbered releases supported for three years (LTS) and odd-numbered ones for two (Appendix B has the full table). Concretely, as this is written:
+.NET's cadence is one new major version every November, with even-numbered releases supported for three years (LTS) and odd-numbered ones for two (Appendix B has the full table). Concretely, as of December 2026:
 
-- **.NET 8 (LTS) and .NET 9 (STS) both reach end of support on November 10, 2026.** They end on the same day — a quirk of the STS extension to 24 months landing exactly on the LTS date.
-- **.NET 10 (LTS)** is supported through November 2028 and is the target for anything long-lived.
+- **.NET 8 (LTS) and .NET 9 (STS) both reached end of support on November 10, 2026.** They ended on the same day — a quirk of the STS extension to 24 months landing exactly on the LTS date.
+- **.NET 10 (LTS)** is supported until November 14, 2028 and is the target for anything long-lived.
+- **.NET 11 (STS)**, released in November 2026, is supported until that same day. Choosing it over .NET 10 buys features, not time.
 
-After the end-of-support date there are no security patches. Not "fewer" — none. A service still running on .NET 8 in December 2026 is running unpatched code with a published list of what is wrong with it, and that has consequences well beyond engineering taste: it will fail your SOC 2 audit, it will be flagged by any customer's security questionnaire, and if it is in scope for the EU Cyber Resilience Act ([Chapter 27](#chapter-27-security-in-depth-and-the-supply-chain)), shipping software you no longer patch becomes a regulatory problem rather than a backlog item.
+After the end-of-support date there are no security patches. Not "fewer" — none. A service still running on .NET 8 today is running unpatched code with a published list of what is wrong with it, and that has consequences well beyond engineering taste: it will fail your SOC 2 audit, it will be flagged by any customer's security questionnaire, and if it is in scope for the EU Cyber Resilience Act ([Chapter 27](#chapter-27-security-in-depth-and-the-supply-chain)), shipping software you no longer patch becomes a regulatory problem rather than a backlog item.
 
 > **Gotcha.** The runtime is usually not the binding constraint — the base image is. A container built `FROM` a distro release that goes EOL keeps working perfectly and quietly stops receiving OS-level CVE fixes, which your scanner will notice long before anyone else does. Track base image EOL dates alongside runtime dates; they rarely align.
+
+### What an upgrade to .NET 11 changes under you
+
+Compile errors are the cheap part of an upgrade: the build lists them. The expensive changes compile cleanly and behave differently. These are the ones in .NET 11 most likely to reach a typical web service or worker coming from .NET 10:
+
+| Change | How it shows up | What to do |
+|---|---|---|
+| x64 now requires the `x86-64-v2` instruction set | The process refuses to start on an old host, or on a VM whose virtual CPU model hides newer instructions | Start the new image on every node type you use before you roll out |
+| EF Core 11 assumes SQL Server compatibility level 160 (SQL Server 2022) | Some queries now use `LEAST` and `GREATEST`, and fail on a database at a lower level | `UseCompatibilityLevel(150)`, or whatever level the database really has |
+| `Microsoft.Data.SqlClient` 7 no longer includes Entra ID authentication | Managed-identity connections fail when they open, not when you build | Add the `Microsoft.Data.SqlClient.Extensions.Azure` package |
+| A `BackgroundService` crash now fails `RunAsync` | Exit code 0 becomes a failure code, so restart policies and alerts that were silent start to fire | Usually nothing: the signal is now correct ([Process-Level Safety Nets](#process-level-safety-nets)) |
+| `AddOpenApi` emits OpenAPI 3.2 | Client generation breaks in someone else's pipeline | Pin 3.1 until your consumers' tools support 3.2 |
+| Restore no longer looks in the local package cache for a replacement version | A build that worked on one laptop fails with NU1102 | Reference versions that exist on your feeds |
+
+Only the first and the last can stop you before the service runs. The rest need a test that opens a real connection, reads the exit code or compares the generated document, and those tests are what make next year's upgrade cheap. The full list is *Breaking changes in .NET 11* on Microsoft Learn; read it with your dependency list beside you.
 
 ### Why frequent is cheaper than infrequent
 
@@ -19078,7 +19210,7 @@ Because the cost isn't linear. Consecutive versions have a documented path; four
 
 # Chapter 25: Observability and Testing at Scale
 
-_⏱️ Estimated read time: ~1 h · 9893 words (study pace)_
+_⏱️ Estimated read time: ~1 h · 9943 words (study pace)_
 
 [Chapter 9: Exceptions, Logging and First Diagnosis](#chapter-9-exceptions-logging-and-first-diagnosis) gave you the log line, and [Chapter 8: Testing](#chapter-8-testing) gave you unit and integration tests inside one service. This chapter starts where a request leaves the process and where a codebase outgrows one team.
 
@@ -19262,6 +19394,8 @@ builder.Services.AddOpenTelemetry()
 
 The instrumentation packages are what make this genuinely powerful. `AddAspNetCoreInstrumentation` creates a root span for every incoming request. `AddHttpClientInstrumentation` automatically creates child spans for outbound calls *and injects the `traceparent` header* so downstream services join the trace. `AddEntityFrameworkCoreInstrumentation` captures each SQL query as a span, so you can see that the slow request spent 1.8 seconds in a single N+1 query. You wrote none of this glue; you get a full cross-service, cross-database waterfall for free.
 
+> **On .NET 11** the incoming-request span needs no package. ASP.NET Core fills in the OpenTelemetry attributes itself (`http.request.method`, `url.path`, `http.response.status_code`), so `.AddSource("Microsoft.AspNetCore")` is enough. The `HttpClient` and EF Core packages are still separate decisions.
+
 **Sampling** deserves attention. Tracing every request in a high-traffic system is expensive to store and process. `TraceIdRatioBasedSampler(0.1)` keeps a representative 10% of the traces that *start* in this service. On its own it ignores the caller's decision (the OpenTelemetry specification says a ratio sampler must ignore the parent's sampled flag), so services sampling independently produce traces with holes. Wrapping it in `ParentBasedSampler` makes every service follow the decision that arrived in `traceparent`: the root decides once, and either the whole trace is kept or none of it is. For more advanced needs, *tail sampling* (done in the OpenTelemetry Collector) can keep 100% of *errors* and slow traces while sampling the boring successful ones, giving you the best of both worlds.
 
 ### Exporters: OTLP, Jaeger, Zipkin
@@ -19323,7 +19457,7 @@ One more step exists when the trace points inside a single process — a span th
 
 Observability tells you what production is doing. The rest of the chapter is about finding out before production does — the tests that catch the defect classes unit and in-process integration tests structurally miss.
 
-> **A shifting runner underneath it all:** the *engine* that runs your tests is changing. **Microsoft.Testing.Platform (MTP)** is the new, lightweight test runner that replaces the older VSTest host — each test project builds into a self-contained executable, and xUnit, NUnit, and MSTest now support running on it. Built exclusively on MTP is **TUnit**, a newer framework whose tests are *source-generated* at compile time (rather than reflected at runtime), run in parallel by default, and support Native AOT; it is still young (pre-1.0) but gaining real attention in 2025–2026 for its speed. None of the techniques below depend on your choice of runner, but it is worth knowing the ground is moving.
+> **A shifting runner underneath it all:** the *engine* that runs your tests is changing. **Microsoft.Testing.Platform (MTP)** is the new, lightweight test runner that replaces the older VSTest host — each test project builds into a self-contained executable, and xUnit, NUnit, and MSTest now support running on it. Built exclusively on MTP is **TUnit**, a newer framework whose tests are *source-generated* at compile time (rather than reflected at runtime), run in parallel by default, and support Native AOT; it is younger than the other three but past 1.0. In the .NET 11 SDK, `dotnet new xunit --xunit-version v3` creates a project that runs on MTP by default. None of the techniques below depend on your choice of runner, but it is worth knowing the ground is moving.
 
 ## Contract Testing: Killing the Integration Test Explosion
 
@@ -21159,7 +21293,7 @@ The same switch, a different question. A rollout asks whether the new code is sa
 
 # Chapter 27: Security in Depth and the Supply Chain
 
-_⏱️ Estimated read time: ~50 min · 9285 words (study pace)_
+_⏱️ Estimated read time: ~50 min · 9485 words (study pace)_
 
 [Chapter 12: Security Essentials](#chapter-12-security-essentials) covered what every middle developer must get right inside one application. This chapter is the depth above that, where the decisions span services, pipelines and years.
 
@@ -21467,6 +21601,16 @@ What it does **not** buy you: protection from a malicious version you deliberate
 
 > **Gotcha.** `<FloatingVersion>`-style references (`Version="8.*"`) and the `latest` habit undo this. A floating version is a standing invitation to whoever compromises that package next. Floating is defensible for internal packages inside one repo's release train; it is not defensible for third-party dependencies.
 
+### Don't be the first to install a release
+
+Many malicious package versions are found and removed within days, so a waiting period stops many attacks before anyone analyses them. The .NET 11 SDK puts one in `nuget.config`:
+
+```bash
+dotnet nuget update source nuget.org --min-publish-age-hours 72
+```
+
+`dotnet package add` and `dotnet package update` then skip versions younger than that when they choose one for you. Know the limits: a version you name explicitly bypasses the filter, and an ordinary restore doesn't apply it to pinned or transitive packages. It is a guard on the moment of upgrading, on top of the lockfile rather than instead of it. When the new version is itself the security fix, name it explicitly and don't wait.
+
 ### Central package management
 
 For a solution with more than a handful of projects, `Directory.Packages.props` ([Chapter 13](#msbuild-directorybuildprops-and-central-package-management)) gives you one place where every version lives — and one property that matters for security:
@@ -21668,7 +21812,7 @@ Assume, one Tuesday, an advisory lands: a package in your graph shipped a malici
 
 For a long time everything above was optional diligence. That is changing, and it is worth knowing the shape of the obligations even if compliance isn't your job — they determine what your customers will start demanding of you in procurement questionnaires.
 
-- **EU Cyber Resilience Act (CRA).** In force since December 2024. It covers "products with digital elements" sold in the EU — which includes most commercial software, not just devices. Obligations phase in: reporting duties for actively exploited vulnerabilities from **September 2026**, and the main body of requirements from **December 2027**. Substantively it mandates security-by-design, an SBOM maintained by the manufacturer, coordinated vulnerability disclosure, and security updates through a defined support period. That last one has teeth: shipping and abandoning becomes a compliance problem, not just bad manners.
+- **EU Cyber Resilience Act (CRA).** In force since December 2024. It covers "products with digital elements" sold in the EU — which includes most commercial software, not just devices. Obligations phase in. **Reporting has applied since September 11, 2026**: a manufacturer that learns of an actively exploited vulnerability or a severe incident in its product sends an early warning within 24 hours and a full notification within 72, through ENISA's Single Reporting Platform. A final report follows within 14 days of a fix being available, or within a month for an incident. The main body of requirements applies from **December 2027**. The engineering question behind the 24 hours is whether you can say today which shipped versions contain a given package, which is what an SBOM per release answers. Substantively it mandates security-by-design, an SBOM maintained by the manufacturer, coordinated vulnerability disclosure, and security updates through a defined support period. That last one has teeth: shipping and abandoning becomes a compliance problem, not just bad manners.
 - **US Executive Order 14028 and NIST SSDF (SP 800-218).** If you sell to the US federal government, self-attestation against the Secure Software Development Framework is already part of procurement. SSDF is also a genuinely decent checklist independent of whether it applies to you.
 - **PCI DSS v4.0** added explicit inventory requirements for third-party components and scripts.
 
@@ -22279,7 +22423,7 @@ And what you give up is real: capacity you can't get in an hour, DR that isn't a
 
 # Chapter 29: Azure in Depth for .NET Developers
 
-_⏱️ Estimated read time: ~1 h 45 min · 16290 words (study pace)_
+_⏱️ Estimated read time: ~1 h 45 min · 16331 words (study pace)_
 
 [Chapter 28](#chapter-28-cloud-fundamentals-aws-azure) gave you the map: what App Service, Functions, Cosmos DB and Service Bus *are*, and how they line up against AWS. A map gets you through a conversation. It does not get you through the first week of owning a production system on Azure, where the questions sound like this: *why does the app get a 403 from Blob Storage when its identity is a Contributor on the subscription? Why did the slot swap cause a minute of 500s? Why does Cosmos DB throttle at 3,000 RU/s when we provisioned 20,000?*
 
@@ -22607,7 +22751,7 @@ What that means in practice:
 
 ### Azure Functions
 
-**Use the isolated worker model.** Your functions run in a separate .NET process from the Functions host, on whatever .NET version you target, with normal dependency injection and middleware. Support for the older in-process model **ends on 10 November 2026**, so any in-process function app is now a migration item.
+**Use the isolated worker model.** Your functions run in a separate .NET process from the Functions host, on whatever .NET version you target, with normal dependency injection and middleware. Support for the older in-process model **ended on 10 November 2026**, so an in-process app that still runs is unsupported and its migration is overdue. Isolated is also the only way to newer runtimes: .NET 11 runs on it alone, and the legacy Linux Consumption plan stops at .NET 9, so there the runtime upgrade is also a move to Flex Consumption.
 
 ```csharp
 using Microsoft.Azure.Functions.Worker.Builder;
@@ -24262,7 +24406,7 @@ Each "I don't know" is a candidate for a small, measurable improvement, and for 
 
 # Chapter 31: Compliance, Data Privacy & Cloud Cost (FinOps)
 
-_⏱️ Estimated read time: ~30 min · 5196 words (study pace)_
+_⏱️ Estimated read time: ~30 min · 5261 words (study pace)_
 
 Two sets of requirements never arrive as user stories, yet everybody expects you to honor them: the law, and the invoice. A feature that leaks personal data or quietly triples the cloud bill is not "done," no matter how green the tests are. This chapter is about those invisible stakeholders — the regulator, the CFO, and increasingly the sustainability report — and the concrete engineering decisions that keep all of them satisfied. The third turns out to want mostly what the second wants, which is the most useful fact in the chapter. The pieces build on the cloud map of [Chapter 28](#chapter-28-cloud-fundamentals-aws-azure).
 
@@ -24280,7 +24424,7 @@ You do not need a law degree, but you need a working mental model of the major r
 - **CCPA / CPRA (California)** — gives California residents rights to know what data is collected, to delete it, and to opt out of its "sale." Conceptually similar to GDPR but with a consumer/opt-out flavor rather than GDPR's consent-first stance.
 - **HIPAA (US healthcare)** — governs "Protected Health Information" (PHI). If your system touches medical records, it imposes strict rules on access controls, audit trails, and encryption, and it requires a signed *Business Associate Agreement* with vendors (including your cloud provider).
 - **PCI-DSS** — not a government law but a contractual standard from the payment-card industry. It governs how you store, process, and transmit cardholder data. The cheapest way to comply is almost always to *not* store card numbers at all and delegate to a tokenizing processor (Stripe, Adyen, Braintree).
-- **EU AI Act** — entered into force in August 2024, with obligations phasing in through 2026–27. Relevant if your system embeds AI features: it imposes risk-tiered obligations (prohibited, high-risk, limited, minimal), so the tier your feature falls into determines what you owe.
+- **EU AI Act** — entered into force in August 2024, with obligations phasing in by risk tier (prohibited, high-risk, limited, minimal), so the tier your feature falls into determines what you owe and when. The dates moved in July 2026: Regulation (EU) 2026/1744 postponed the stand-alone high-risk duties (hiring, credit scoring and the other Annex III uses) from August 2026 to **2 December 2027**, and those for AI inside regulated products to **2 August 2028**. The transparency duties were not postponed: since **2 August 2026**, people must be told that they are talking to an AI system unless that is obvious, which covers an ordinary support chatbot.
 
 The common thread: **these are all about personal data — who can access it, where it lives, how long you keep it, and whether you can prove what happened to it.** That reframing turns law into architecture.
 
@@ -25289,7 +25433,7 @@ A hook. The conventions file and skills are context: the model reads them and us
 
 # Chapter 33: Building AI-Powered Systems
 
-_⏱️ Estimated read time: ~1 h 30 min · 15864 words (study pace)_
+_⏱️ Estimated read time: ~1 h 35 min · 16387 words (study pace)_
 
 [Chapter 32](#chapter-32-the-ai-native-developer-thriving-in-the-ai-era) was about *using* AI to write software. This chapter flips the relationship: now the AI model is a *component inside* the software you ship. This is a different discipline. When you use an assistant to write a function, you review the output once and move on. When you embed a model in a running system, that model produces fresh, non-deterministic output on every request, for every user, forever — and you own the consequences. That single fact reshapes how you design, test, and operate the application.
 
@@ -25403,7 +25547,7 @@ The value of the abstraction is that the tedious detect-call-execute-resubmit lo
 
 Function calling is per-application: you write the tools into *your* app. The **Model Context Protocol (MCP)** standardizes this at the ecosystem level. MCP is an open protocol (introduced by Anthropic in late 2024 and broadly adopted since) that defines how an AI application — the **host/client** — connects to external **servers** that expose *tools*, *resources* (readable data), and *prompts*. Think of it as a universal adapter between models and capabilities: write one MCP server and any MCP-aware client can use it.
 
-Development-side MCP (plugging servers into your coding assistant) is covered elsewhere in this chapter. Here the focus is *productizing*: when should **you build an MCP server** to expose your product's data and actions to AI?
+Development-side MCP (plugging servers into your coding assistant) is covered in [Chapter 32](#mcp-for-development). Here the focus is *productizing*: when should **you build an MCP server** to expose your product's data and actions to AI?
 
 Build one when:
 
@@ -25411,7 +25555,7 @@ Build one when:
 - You have a reusable set of tools/data you want to share across several of your *own* AI features without re-implementing function definitions in each.
 - You're building a platform and want an AI-native integration surface, the way you'd once have shipped a REST API or a webhook.
 
-The client/server model: your **MCP server** advertises its tools and resources; an **MCP client** (embedded in the AI host) discovers them at connect time and makes them available to the model. Transport is typically stdio for local processes or HTTP (with Server-Sent Events / streamable HTTP) for networked servers. There is an official C# SDK (`ModelContextProtocol`, developed with Microsoft) that integrates with the .NET generic host, so an MCP server is essentially a small hosted service:
+The client/server model: your **MCP server** advertises its tools and resources; an **MCP client** (embedded in the AI host) discovers them at connect time and makes them available to the model. Transport is typically stdio for local processes or Streamable HTTP for networked servers (the older HTTP+SSE transport is deprecated). There is an official C# SDK (`ModelContextProtocol`, developed with Microsoft) that integrates with the .NET generic host, so an MCP server is essentially a small hosted service:
 
 ```csharp
 using ModelContextProtocol.Server;
@@ -25442,6 +25586,41 @@ await builder.Build().RunAsync();
 ```
 
 > **When *not* to build one:** if the tools are only ever used by a single application you control, plain function calling is simpler and has fewer moving parts. MCP earns its keep at integration boundaries — across teams, products, or organizations — not inside one service. Also: exposing tools via MCP is exposing an API surface. Apply the same authentication, authorization, and rate limiting you would to any public endpoint.
+
+### Networked MCP servers are stateless
+
+Early networked MCP servers kept a session: a handshake, an `Mcp-Session-Id` header, and memory in one process that every later call had to reach. Behind a load balancer that meant sticky sessions, and a deployment cut every conversation. The **2026-07-28 specification** removed both the handshake and the session. Each request now carries its own protocol version and client capabilities, so any instance can answer it, exactly like a normal HTTP API ([Chapter 23](#chapter-23-system-design) explains why that is what lets you scale out).
+
+The C# SDK follows the specification: from version 2.0 the HTTP transport is stateless by default. If one tool call has to build on another, the server returns an id and the model passes it back as an ordinary argument:
+
+```csharp
+builder.Services
+    .AddMcpServer()
+    .WithHttpTransport()              // SDK 2.x: stateless unless you ask for sessions
+    .WithTools<BasketTools>();
+
+[McpServerToolType]
+public class BasketTools(BasketStore baskets)
+{
+    [McpServerTool, Description("Create a basket. Pass the returned id to the other basket tools.")]
+    public string CreateBasket() => baskets.Create();
+
+    [McpServerTool, Description("Add one item to a basket.")]
+    public string AddItem(
+        [Description("The id returned by create_basket")] string basketId,
+        [Description("Product SKU")] string sku) =>
+        baskets.TryAdd(basketId, sku, out var count) ? $"{count} item(s) in the basket" : "No such basket.";
+}
+```
+
+`BasketStore` must be shared by all instances, so in production it is a database or Redis. A static dictionary works on your laptop and fails at the second replica.
+
+> **Pay attention.** **The id is not a credential.** It travels through the model's context, so it can be repeated, guessed or injected by a document the model read. On every call, take the user from the authenticated request, never from a tool argument, and check that the basket belongs to that user. Without that check, moving state out of the session turns into the broken object-level access control that [Chapter 12](#chapter-12-security-essentials) warns about.
+
+Two more consequences matter when you upgrade an existing server:
+
+- **The server can no longer call the client in the middle of a tool.** Asking the user a question used to be a request from server to client. Now the tool returns "input required" with its questions, and the client repeats the call with the answers. A tool can therefore run twice, so do nothing irreversible before the input is complete.
+- **Old and new clients can share an endpoint.** A server that still needs sessions for older clients can set `HttpServerSessionMode.StatefulForInitializeClients` (SDK 2.2 and later), which keeps sessions for them and serves new clients statelessly. Treat it as a migration step, because the older clients still need sticky routing.
 
 ### Agent-to-agent interop (A2A)
 
@@ -26283,6 +26462,14 @@ Provider prompt caching discounts a prefix it has seen recently, and anything th
 <summary>Answer</summary>
 
 SQL injection is stopped by keeping instructions and values in separate channels: the parameterized query. An LLM has one channel, in which instructions and data are the same tokens, and no known way to separate them. So the defence moves from sanitizing input to limiting what the model can reach: no trifecta, authorization in code, human confirmation of irreversible actions, and validation wherever output meets an interpreter. Prompt-level instructions are hardening only. See [Securing AI features and agents](#securing-ai-features-and-agents) and [Defence in depth](#defence-in-depth-ranked-by-what-actually-holds).
+</details>
+
+**Your MCP server works with one replica and loses data with two. Why, and what do you change?**
+
+<details>
+<summary>Answer</summary>
+
+It keeps state in process memory, and consecutive tool calls reach different replicas. Since the 2026-07-28 specification MCP has no sessions, so sticky routing is not the fix: store the state in a database or Redis, return an id from the first tool, and accept it as an argument in the next ones. The id passes through the model, so authorize it against the authenticated user on every call. See [Networked MCP servers are stateless](#networked-mcp-servers-are-stateless).
 </details>
 
 **When should you build an MCP server instead of plain function calling?**
@@ -28983,7 +29170,7 @@ Structure carries more of the weight than vocabulary. Open with a one-line headl
 
 # Chapter 38: Having a Point of View
 
-_⏱️ Estimated read time: ~1 h 5 min · 11074 words (study pace)_
+_⏱️ Estimated read time: ~1 h 5 min · 11084 words (study pace)_
 
 Chapters 38–44 are about a shift that no certification measures: going from being the person a client hands tickets to, to being the person a client *asks*. For a .NET engineer placed through an outsourcing or outstaffing firm, that shift decides whether you are renewed or rotated. The vendor sells your hours. What the client comes to value, or fails to find, is your judgment.
 
@@ -29245,7 +29432,7 @@ What follows are eight worked positions. Each is grounded in a chapter of this b
 
 **Position.** Production systems with a multi-year maintenance horizon target the current LTS release of .NET. An STS release is chosen only for a specific feature you need now, with an upgrade already planned. Upgrades are scheduled well before end of support, never in the month it runs out.
 
-**Mechanism.** LTS and STS builds get the same quality of fixes while they are supported; the only difference is how long support lasts. LTS releases get three years, STS releases a shorter window (extended to 24 months starting with .NET 9). Every major upgrade costs something: breaking changes, re-testing, dependency bumps. LTS lets you pay that cost less often, on a calendar you can plan. Running past end of support means no security patches, which is both a vulnerability and an audit finding. The calendar can also surprise you: .NET 8 (LTS) and .NET 9 (STS) both reach end of support on November 10, 2026, while .NET 10 (LTS) is supported until November 14, 2028. A team that moved to .NET 9 "to be ahead" gained no extra runway.
+**Mechanism.** LTS and STS builds get the same quality of fixes while they are supported; the only difference is how long support lasts. LTS releases get three years, STS releases a shorter window (extended to 24 months starting with .NET 9). Every major upgrade costs something: breaking changes, re-testing, dependency bumps. LTS lets you pay that cost less often, on a calendar you can plan. Running past end of support means no security patches, which is both a vulnerability and an audit finding. The calendar can also surprise you: .NET 8 (LTS) and .NET 9 (STS) both reached end of support on November 10, 2026, so a team that moved to .NET 9 "to be ahead" gained no extra runway. The same is true now: .NET 10 (LTS) and .NET 11 (STS) are both supported until November 14, 2028.
 
 **Holds when.** The product outlives a single release cycle; the team has limited capacity for platform work; compliance requires supported runtimes.
 
@@ -29619,7 +29806,7 @@ Log it as a prediction ("the first extraction will take longer than planned, 70%
 - Paul Saffo, "Strong Opinions, Weakly Held" (saffo.com, July 2008) — the original, process-oriented statement of the maxim.
 - Cedric Chin, "'Strong Opinions, Weakly Held' Doesn't Work That Well" (commoncog.com) — the critique of how the maxim is used in practice.
 - Thoughtworks, *Technology Radar* and "Build Your Own Technology Radar" (thoughtworks.com/radar) — the Adopt/Trial/Assess/Hold rings and the quadrant format.
-- .NET support dates in Canon #4: `dotnet/core` `releases.md` (github.com/dotnet/core), checked September 2026. See also [the appendix](#appendix-net-version-comparison-cheat-sheet).
+- .NET support dates in Canon #4: `dotnet/core` `releases-index.json` (github.com/dotnet/core), checked December 2026. See also [the appendix](#appendix-net-version-comparison-cheat-sheet).
 - Within this book: [Chapter 16](#chapter-16-working-like-a-middle-developer) for communication and ADRs, [Chapter 36](#chapter-36-senior-behaviours-career-and-interviews) for influence; [Chapter 37](#chapter-37-the-story-bank-evidence-portfolio) for turning positions and predictions into interview evidence; [Chapters 39](#chapter-39-discovery-and-diagnosis)–[43](#chapter-43-positioning-and-public-proof) for the rest of the advisory practice.
 
 
@@ -33850,11 +34037,11 @@ _⏱️ Estimated read time: ~5 min · 695 words (study pace)_
 
 # Appendix: .NET Version Comparison Cheat-Sheet
 
-_⏱️ Estimated read time: ~5 min · 1393 words (study pace)_
+_⏱️ Estimated read time: ~10 min · 1610 words (study pace)_
 
 This appendix is a fast, interview-oriented reference for the modern .NET release line (.NET 5 and later — the unified, cross-platform successor to both .NET Core and .NET Framework). It is deliberately shallow: enough to answer "what changed between versions" crisply in an interview, not a migration guide. Every date and support designation below was verified against Microsoft's official support policy and release documentation (see **Sources**).
 
-> **Last verified: July 2026.** This is the fastest-rotting page in the book — a new .NET version ships every November and support windows close on schedule. Before relying on a date here, cross-check the official support policy at `dotnet.microsoft.com/platform/support/policy`.
+> **Last verified: December 2026.** This is the fastest-rotting page in the book — a new .NET version ships every November and support windows close on schedule. Before relying on a date here, cross-check the official support policy at `dotnet.microsoft.com/platform/support/policy`.
 
 ## Release cadence: how the versioning actually works
 
@@ -33867,13 +34054,14 @@ One major version ships every November; even-numbered versions are LTS (3 years 
 | .NET 5  | Nov 2020 | STS | May 10, 2022 (ended) | C# 9  | Unifies .NET Core + Framework into one platform; single BCL; big perf push |
 | .NET 6  | Nov 2021 | LTS | Nov 12, 2024 (ended) | C# 10 | Minimal APIs; Hot Reload; unified SDK; global usings; first "one .NET" LTS |
 | .NET 7  | Nov 2022 | STS | May 14, 2024 (ended) | C# 11 | Native AOT for console apps; large perf gains; rate limiting; .NET MAUI GA |
-| .NET 8  | Nov 2023 | LTS | Nov 10, 2026 | C# 12 | Native AOT for ASP.NET Core; Blazor full-stack render modes; keyed DI; perf |
-| .NET 9  | Nov 2024 | STS | Nov 10, 2026 | C# 13 | AI building blocks (Microsoft.Extensions.AI); perf; AOT & Blazor refinements |
+| .NET 8  | Nov 2023 | LTS | Nov 10, 2026 (ended) | C# 12 | Native AOT for ASP.NET Core; Blazor full-stack render modes; keyed DI; perf |
+| .NET 9  | Nov 2024 | STS | Nov 10, 2026 (ended) | C# 13 | AI building blocks (Microsoft.Extensions.AI); perf; AOT & Blazor refinements |
 | .NET 10 | Nov 2025 | LTS | Nov 14, 2028 | C# 14 | C# 14 extension members; JIT/perf; AOT, MAUI, ASP.NET Core maturation |
+| .NET 11 | Nov 2026 | STS | Nov 14, 2028 | C# 15 | Union types and closed hierarchies; Runtime Async (preview); async validation; OpenAPI 3.2 |
 
 Notes on a couple of cells that surprise people:
-- **.NET 9 ends the same day as .NET 8** (Nov 10, 2026) even though .NET 8 is LTS and .NET 9 is STS. That is the STS-to-24-months change landing exactly on the LTS date — a coincidence of the calendar, not a rule.
-- **.NET 5 and .NET 7 are already out of support.** Do not ship new production work on them.
+- **An STS release now ends together with the LTS before it.** .NET 9 ended on the same day as .NET 8, and .NET 11 will end on the same day as .NET 10. An LTS gets three years and the STS that follows a year later gets two, so moving from one to the other buys features, not time.
+- **Only .NET 10 and .NET 11 are supported.** .NET 8 and .NET 9 have received no patches since November 10, 2026.
 
 ## What each version brought
 
@@ -33896,14 +34084,14 @@ Notes on a couple of cells that surprise people:
 - **Blazor unifies** into a single full-stack model with **render modes** (server, WebAssembly, auto) and static server-side rendering, so one Blazor app can mix interactivity strategies.
 - **Keyed dependency injection** — register and resolve multiple implementations of a service by key.
 - Continued performance gains (notably in the JIT, GC, and core types); new primitives like `TimeProvider` for testable time.
-- The current "safe default" LTS for most production workloads until .NET 10 adoption settles.
+- Out of support since November 10, 2026: a service still on it needs an upgrade plan, not a new feature.
 
 ### .NET 9 (STS)
 - **AI building blocks**: `Microsoft.Extensions.AI` gives a common abstraction for chat/embeddings across providers, reflecting .NET's push into LLM/AI app development.
 - Further **performance** work across the runtime and the newer garbage-collection tuning.
 - Incremental improvements to **Native AOT** (smaller binaries, wider compatibility) and to **Blazor** (better reconnection, static SSR refinements).
 - Improved observability and OpenTelemetry integration.
-- As an STS, it is a feature preview of where .NET 10 heads — useful, but shorter-lived.
+- Out of support since November 10, 2026, the same day as .NET 8.
 
 ### .NET 10 (LTS)
 - **C# 14** with **extension members** — extension properties, static extensions, and a new `extension` block syntax that generalizes the old extension-method model.
@@ -33911,10 +34099,17 @@ Notes on a couple of cells that surprise people:
 - Maturation of **Native AOT**, **ASP.NET Core**, and **.NET MAUI** rather than a single flagship feature — a "polish and consolidate" LTS.
 - The newest LTS baseline; the recommended target for greenfield production apps going forward.
 
+### .NET 11 (STS)
+- **C# 15** with **union types** and **`closed` hierarchies**, so the compiler can check that a `switch` covers every case ([Chapter 1](#union-types-and-closed-hierarchies-c-15)).
+- **Runtime Async** (a preview feature for your own code): the runtime suspends and resumes `async` methods, instead of a compiler-generated state machine ([Chapter 4](#runtime-async-net-11)).
+- **Asynchronous validation** in DataAnnotations and Minimal APIs, OpenAPI 3.2 documents by default, and OpenTelemetry attributes on request spans without an extra package.
+- **EF Core 11** produces leaner SQL for `Include` with to-one navigations and assumes SQL Server 2022 by default.
+- Higher minimum hardware on x64, and several silent behaviour changes: [What an upgrade to .NET 11 changes under you](#what-an-upgrade-to-net-11-changes-under-you).
+
 ## Interview answers
 
 **"What's the difference between .NET 6 and .NET 8?"**
-Both are LTS releases two years apart. .NET 6 was the first unified LTS and introduced minimal APIs and Hot Reload; .NET 8 built on that with Native AOT for ASP.NET Core, the unified Blazor render-mode model, keyed DI, and substantial performance gains. In short, .NET 8 is a faster, more AOT-capable, and more feature-complete evolution of the same platform — and, unlike .NET 6, it is still in support (until November 2026).
+Both are LTS releases two years apart. .NET 6 was the first unified LTS and introduced minimal APIs and Hot Reload; .NET 8 built on that with Native AOT for ASP.NET Core, the unified Blazor render-mode model, keyed DI, and substantial performance gains. In short, .NET 8 is a faster, more AOT-capable, and more feature-complete evolution of the same platform Both are now out of support, .NET 6 since November 2024 and .NET 8 since November 2026, so the practical answer ends with a move to .NET 10.
 
 **".NET Framework vs .NET (Core)?"**
 .NET Framework (up to 4.8.x) is the legacy, Windows-only runtime that ships with Windows and is in maintenance mode — no new major versions. Modern .NET (Core, then .NET 5+) is the cross-platform, open-source, higher-performance rewrite that receives all new investment. New development should target modern .NET; .NET Framework remains only for existing Windows-bound apps.
@@ -33922,8 +34117,8 @@ Both are LTS releases two years apart. .NET 6 was the first unified LTS and intr
 **"What is LTS?"**
 LTS (Long-Term Support) is the even-numbered annual release that Microsoft supports with fixes and security patches for three years — versus STS (Standard-Term Support), the odd-numbered release supported for a shorter window (historically 18 months, now 24 months starting with .NET 9). LTS is the version you pick when you want stability and a slow, predictable upgrade cadence.
 
-**"Should I use .NET 8 or .NET 9 in production?"**
-Prefer the LTS. .NET 8 (LTS) and .NET 9 (STS) actually reach end of support on the same date (November 10, 2026), so today the more forward-looking choice for a long-lived app is the newest LTS, **.NET 10**. If you are already on .NET 8, there is no urgency to jump to .NET 9; plan your move to .NET 10 instead.
+**"Should I use .NET 10 or .NET 11 in production?"**
+Both are supported until November 14, 2028, so the choice is about change, not runway. Take **.NET 10** by default: its libraries and tools have had a year longer to settle, and you avoid one upgrade. Take .NET 11 for something specific you will use now, such as union types or async validation, on a team that already upgrades every year. From .NET 8 or .NET 9, which are out of support, go straight to .NET 10; nothing requires a stop at each version in between.
 
 **"What is Native AOT?"**
 Native AOT (Ahead-Of-Time) compiles your app directly to a self-contained native executable at build time, eliminating the JIT and the need for a separate runtime install. The payoff is very fast startup, lower memory use, and small deployment size — ideal for containers, serverless, and CLI tools. The trade-offs are reduced runtime reflection and dynamic-code support and a smaller set of compatible libraries. It arrived for console apps in .NET 7 and expanded to ASP.NET Core in .NET 8.
@@ -33934,11 +34129,11 @@ Native AOT (Ahead-Of-Time) compiles your app directly to a self-contained native
 
 ## Sources
 
-- Microsoft — *.NET and .NET Core official support policy* (dotnet.microsoft.com/platform/support/policy/dotnet-core) — release dates, LTS/STS designations, and end-of-support dates.
+- Microsoft — *.NET and .NET Core official support policy* (dotnet.microsoft.com/platform/support/policy/dotnet-core) — release dates, LTS/STS designations, and end-of-support dates; the .NET 8–11 rows were checked against `releases-index.json` in `github.com/dotnet/core`.
 - Microsoft — *The official .NET support policy* (dotnet.microsoft.com/platform/support/policy) — LTS vs STS definitions and annual November cadence.
 - .NET Blog — *".NET STS releases supported for 24 months"* (devblogs.microsoft.com/dotnet) — STS support extension from 18 to 24 months, effective .NET 9.
 - .NET Blog — *".NET 8 and .NET 9 will reach End of Support on November 10, 2026"* (devblogs.microsoft.com/dotnet) — shared end-of-support date.
-- Microsoft Learn — *"What's new in .NET 6 / 7 / 8 / 9 / 10"* and *"What's new in C# 9 through 14"* documentation pages — headline features and C# version mapping.
+- Microsoft Learn — *"What's new in .NET 6 / 7 / 8 / 9 / 10 / 11"* and *"What's new in C# 9 through 15"* documentation pages — headline features and C# version mapping.
 - Microsoft Learn — *"Native AOT deployment"* documentation — Native AOT capabilities and version history.
 
 
@@ -34665,6 +34860,31 @@ One problem, your method (reproduce, hypothesise, measure, fix, prevent) and a b
 # What's New
 
 This page is the handbook's changelog. When a new release lands, a popup announces it on your next visit. Under each release, **Site & functionality** items are plain notes, while **Content updates** link to every chapter that changed — a link is ticked off (✓, stored locally in your browser) once you visit it, so you can work through an update at your own pace and see what's still unread.
+
+## Release — December 31, 2026
+
+**🔧 Site & functionality**
+
+- The new C# 15 and .NET 11 samples are compiled and run on the .NET 11 SDK, in a folder of their own beside the .NET 10 checks.
+
+**📖 Content updates**
+
+- [Chapter 1: C# Essentials](#chapter-1-c-essentials) — Union types and closed hierarchies in C# 15: letting the compiler find the case you forgot, and the `default` and JSON traps.
+- [Chapter 4: Async Essentials](#chapter-4-async-essentials) — Runtime Async in .NET 11: what the runtime takes over from the compiler, and what stays the same.
+- [Chapter 33: Building AI-Powered Systems](#chapter-33-building-ai-powered-systems) — MCP servers without sessions: the 2026-07-28 specification, handing state back as an id, and why that id needs an ownership check.
+- [Chapter 24: Working with Legacy & Brownfield Code](#chapter-24-working-with-legacy-brownfield-code) — What an upgrade to .NET 11 changes under you: six changes that no compiler error points to.
+- [Chapter 3: How .NET Runs Your Code](#chapter-3-how-net-runs-your-code) — .NET 8 and .NET 9 are out of support, and .NET 11 ends on the same day as .NET 10.
+- [Chapter 5: HTTP and Web APIs](#chapter-5-http-and-web-apis) — Validation rules that do I/O with `AsyncValidationAttribute`, and OpenAPI 3.2 as the new default.
+- [Chapter 7: Data Access](#chapter-7-data-access) — Two branches, two migrations: how EF Core 11 turns a silent divergence into a merge conflict.
+- [Chapter 9: Exceptions, Logging and First Diagnosis](#chapter-9-exceptions-logging-and-first-diagnosis) — Why a crashed `BackgroundService` used to exit with code 0, and what .NET 11 changes.
+- [Chapter 10: Design Basics](#chapter-10-design-basics) — When a union that names each failure beats `Result<T>`.
+- [Chapter 11: Messaging and Background Work](#chapter-11-messaging-and-background-work) — MassTransit v9 is commercial, so an unattended package update changes your license.
+- [Chapter 25: Observability and Testing at Scale](#chapter-25-observability-and-testing-at-scale) — Built-in OpenTelemetry request spans in .NET 11, and xUnit v3 on Microsoft.Testing.Platform.
+- [Chapter 27: Security in Depth and the Supply Chain](#chapter-27-security-in-depth-and-the-supply-chain) — A waiting period for new package versions, and the Cyber Resilience Act reporting duties now in force.
+- [Chapter 29: Azure in Depth for .NET Developers](#chapter-29-azure-in-depth-for-net-developers) — The in-process Azure Functions model is out of support, and what that means for .NET 11.
+- [Chapter 31: Compliance, Data Privacy & Cloud Cost (FinOps)](#chapter-31-compliance-data-privacy-cloud-cost-finops) — The EU AI Act's new dates: high-risk duties postponed, transparency duties already in force.
+- [Chapter 38: Having a Point of View](#chapter-38-having-a-point-of-view) — The LTS position updated for .NET 10 and .NET 11.
+- [Appendix: .NET Version Comparison Cheat-Sheet](#appendix-net-version-comparison-cheat-sheet) — .NET 11 added, support dates refreshed, and a new answer to ".NET 10 or .NET 11?".
 
 ## Release — December 8, 2026
 

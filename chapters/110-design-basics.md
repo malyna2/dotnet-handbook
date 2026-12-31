@@ -715,6 +715,8 @@ return result.IsSuccess
 
 > **Result or exception?** A `Result<T>` makes an expected failure part of the contract: you can't tell that `Order Process()` might fail without reading its body, but `Result<Order> Process()` says so. Exceptions stay for the exceptional, where continuing is worse than stopping. [Exceptions vs Result, Settled Properly](#exceptions-vs-result-settled-properly) in Chapter 9 weighs the trade, with measured costs. Libraries such as **FluentResults** and **CSharpFunctionalExtensions** provide production-ready implementations.
 
+> **On .NET 11, name the failures.** `Result<T>` says *that* a call can fail; a C# 15 union says *how*: `union PlaceOrderResult(Order, OutOfStock, PaymentDeclined)` puts each outcome in the signature, and the compiler reports the caller that forgets one. Use it where callers react differently to each failure, and keep `Result<T>` where they only pass the error along, because `Then` chains need one common error type. [Union Types and Closed Hierarchies](#union-types-and-closed-hierarchies-c-15) in Chapter 1 has the mechanism and its traps.
+
 ### Null Object & Guard Clauses (brief)
 
 - **Null Object:** Instead of returning `null` and forcing callers to null-check, return a benign object that implements the interface and does nothing. A `NullLogger` that silently discards messages lets callers log unconditionally without `if (logger is not null)`. It replaces scattered null checks with polymorphism — but use it only where "do nothing" is genuinely correct behavior, not to paper over a missing value that callers *should* handle.

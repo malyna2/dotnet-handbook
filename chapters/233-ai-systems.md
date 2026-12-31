@@ -112,7 +112,7 @@ The value of the abstraction is that the tedious detect-call-execute-resubmit lo
 
 Function calling is per-application: you write the tools into *your* app. The **Model Context Protocol (MCP)** standardizes this at the ecosystem level. MCP is an open protocol (introduced by Anthropic in late 2024 and broadly adopted since) that defines how an AI application — the **host/client** — connects to external **servers** that expose *tools*, *resources* (readable data), and *prompts*. Think of it as a universal adapter between models and capabilities: write one MCP server and any MCP-aware client can use it.
 
-Development-side MCP (plugging servers into your coding assistant) is covered elsewhere in this chapter. Here the focus is *productizing*: when should **you build an MCP server** to expose your product's data and actions to AI?
+Development-side MCP (plugging servers into your coding assistant) is covered in [Chapter 32](#mcp-for-development). Here the focus is *productizing*: when should **you build an MCP server** to expose your product's data and actions to AI?
 
 Build one when:
 
@@ -120,7 +120,7 @@ Build one when:
 - You have a reusable set of tools/data you want to share across several of your *own* AI features without re-implementing function definitions in each.
 - You're building a platform and want an AI-native integration surface, the way you'd once have shipped a REST API or a webhook.
 
-The client/server model: your **MCP server** advertises its tools and resources; an **MCP client** (embedded in the AI host) discovers them at connect time and makes them available to the model. Transport is typically stdio for local processes or HTTP (with Server-Sent Events / streamable HTTP) for networked servers. There is an official C# SDK (`ModelContextProtocol`, developed with Microsoft) that integrates with the .NET generic host, so an MCP server is essentially a small hosted service:
+The client/server model: your **MCP server** advertises its tools and resources; an **MCP client** (embedded in the AI host) discovers them at connect time and makes them available to the model. Transport is typically stdio for local processes or Streamable HTTP for networked servers (the older HTTP+SSE transport is deprecated). There is an official C# SDK (`ModelContextProtocol`, developed with Microsoft) that integrates with the .NET generic host, so an MCP server is essentially a small hosted service:
 
 ```csharp
 using ModelContextProtocol.Server;
@@ -151,6 +151,41 @@ await builder.Build().RunAsync();
 ```
 
 > **When *not* to build one:** if the tools are only ever used by a single application you control, plain function calling is simpler and has fewer moving parts. MCP earns its keep at integration boundaries — across teams, products, or organizations — not inside one service. Also: exposing tools via MCP is exposing an API surface. Apply the same authentication, authorization, and rate limiting you would to any public endpoint.
+
+### Networked MCP servers are stateless
+
+Early networked MCP servers kept a session: a handshake, an `Mcp-Session-Id` header, and memory in one process that every later call had to reach. Behind a load balancer that meant sticky sessions, and a deployment cut every conversation. The **2026-07-28 specification** removed both the handshake and the session. Each request now carries its own protocol version and client capabilities, so any instance can answer it, exactly like a normal HTTP API ([Chapter 23](#chapter-23-system-design) explains why that is what lets you scale out).
+
+The C# SDK follows the specification: from version 2.0 the HTTP transport is stateless by default. If one tool call has to build on another, the server returns an id and the model passes it back as an ordinary argument:
+
+```csharp
+builder.Services
+    .AddMcpServer()
+    .WithHttpTransport()              // SDK 2.x: stateless unless you ask for sessions
+    .WithTools<BasketTools>();
+
+[McpServerToolType]
+public class BasketTools(BasketStore baskets)
+{
+    [McpServerTool, Description("Create a basket. Pass the returned id to the other basket tools.")]
+    public string CreateBasket() => baskets.Create();
+
+    [McpServerTool, Description("Add one item to a basket.")]
+    public string AddItem(
+        [Description("The id returned by create_basket")] string basketId,
+        [Description("Product SKU")] string sku) =>
+        baskets.TryAdd(basketId, sku, out var count) ? $"{count} item(s) in the basket" : "No such basket.";
+}
+```
+
+`BasketStore` must be shared by all instances, so in production it is a database or Redis. A static dictionary works on your laptop and fails at the second replica.
+
+> **Pay attention.** **The id is not a credential.** It travels through the model's context, so it can be repeated, guessed or injected by a document the model read. On every call, take the user from the authenticated request, never from a tool argument, and check that the basket belongs to that user. Without that check, moving state out of the session turns into the broken object-level access control that [Chapter 12](#chapter-12-security-essentials) warns about.
+
+Two more consequences matter when you upgrade an existing server:
+
+- **The server can no longer call the client in the middle of a tool.** Asking the user a question used to be a request from server to client. Now the tool returns "input required" with its questions, and the client repeats the call with the answers. A tool can therefore run twice, so do nothing irreversible before the input is complete.
+- **Old and new clients can share an endpoint.** A server that still needs sessions for older clients can set `HttpServerSessionMode.StatefulForInitializeClients` (SDK 2.2 and later), which keeps sessions for them and serves new clients statelessly. Treat it as a migration step, because the older clients still need sticky routing.
 
 ### Agent-to-agent interop (A2A)
 
@@ -992,6 +1027,14 @@ Provider prompt caching discounts a prefix it has seen recently, and anything th
 <summary>Answer</summary>
 
 SQL injection is stopped by keeping instructions and values in separate channels: the parameterized query. An LLM has one channel, in which instructions and data are the same tokens, and no known way to separate them. So the defence moves from sanitizing input to limiting what the model can reach: no trifecta, authorization in code, human confirmation of irreversible actions, and validation wherever output meets an interpreter. Prompt-level instructions are hardening only. See [Securing AI features and agents](#securing-ai-features-and-agents) and [Defence in depth](#defence-in-depth-ranked-by-what-actually-holds).
+</details>
+
+**Your MCP server works with one replica and loses data with two. Why, and what do you change?**
+
+<details>
+<summary>Answer</summary>
+
+It keeps state in process memory, and consecutive tool calls reach different replicas. Since the 2026-07-28 specification MCP has no sessions, so sticky routing is not the fix: store the state in a database or Redis, return an id from the first tool, and accept it as an argument in the next ones. The id passes through the model, so authorize it against the authenticated user on every call. See [Networked MCP servers are stateless](#networked-mcp-servers-are-stateless).
 </details>
 
 **When should you build an MCP server instead of plain function calling?**

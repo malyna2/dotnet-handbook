@@ -566,6 +566,27 @@ public class CreateProductRequest
 
 With `[ApiController]`, a failing model automatically produces a `400 Bad Request` with a validation `ProblemDetails` payload — you never write `if (!ModelState.IsValid)`. Minimal APIs validate nothing by default. Since .NET 10, `builder.Services.AddValidation()` runs the same DataAnnotations (and `IValidatableObject`) on query, header and body parameters and answers `400` with the error details; before that, validate manually or with a filter.
 
+A rule that needs I/O, such as "is this email taken?", used to force you out of attributes, because `ValidationAttribute.IsValid` is synchronous and a database call inside it blocks a pool thread. .NET 11 adds `AsyncValidationAttribute` (and `IAsyncValidatableObject` for rules across several properties), which `AddValidation()` awaits:
+
+```csharp
+public sealed class UniqueEmailAttribute : AsyncValidationAttribute
+{
+    protected override async Task<ValidationResult?> IsValidAsync(
+        object? value, ValidationContext context, CancellationToken cancellationToken)
+    {
+        var users = context.GetRequiredService<IUserDirectory>();
+        return value is string email && await users.ExistsAsync(email, cancellationToken)
+            ? new ValidationResult("That email is already registered.")
+            : ValidationResult.Success;
+    }
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext context) =>
+        throw new InvalidOperationException("This rule does I/O; validate it asynchronously.");
+}
+```
+
+> **Pitfall.** Such a check improves the error message; it doesn't guarantee uniqueness. Two requests can both see "not taken" and both insert. The guarantee is a unique index in the database, so keep it and map its violation to `409 Conflict`.
+
 > **Pay attention.** **The automatic `400` is an action filter, so your action never runs.** `[ApiController]` adds a filter that checks `ModelState` after binding and before the action: a breakpoint in the action never hits, and a log line in it never prints. Binding failures land in the same place: an unparseable body or a wrong JSON type is a `400` from that filter, not an exception. To change the response shape, configure `ApiBehaviorOptions.InvalidModelStateResponseFactory`, rather than adding `if (!ModelState.IsValid)` checks that can never be reached.
 
 ### FluentValidation
@@ -843,6 +864,8 @@ The middleware rewrites `HttpContext.Connection.RemoteIpAddress` and `Request.Sc
 **REST** is a set of constraints, not a law, but a few principles pay dividends: model your API around **resources** (nouns), not actions; use the HTTP **methods** for intent (GET read, POST create, PUT replace, PATCH partial update, DELETE remove) with the safety and idempotency they promise ([HTTP Methods and Idempotency](#http-methods-and-idempotency)); and let the **status code** carry the outcome ([Status Codes and Headers That Matter](#status-codes-and-headers-that-matter)).
 
 **OpenAPI/Swagger** documents your API in a machine-readable contract. .NET now ships built-in OpenAPI document generation (`AddOpenApi` / `MapOpenApi`); Swagger UI or Scalar renders it for humans. Rich metadata (`WithName`, `Produces`, XML comments, `TypedResults`) makes the generated spec — and any client SDKs generated from it — accurate. [Chapter 6](#chapter-6-frontend-essentials) generates a TypeScript client from it.
+
+> **Gotcha.** Upgrading to .NET 11 changes the document: `AddOpenApi` now emits **OpenAPI 3.2** by default, and a client generator or gateway that only reads 3.1 may reject it. Pin the version (`options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1`) until your tools catch up. An endpoint that returns a C# 15 [union](#union-types-and-closed-hierarchies-c-15) is described with `anyOf` and answers `200` for every case, so use `TypedResults` when the outcomes need different status codes.
 
 Once clients depend on that contract, changing it safely is its own discipline: what counts as a breaking change, how to version, and how to avoid needing a new version at all are in [API Versioning & Backward Compatibility](#api-versioning-backward-compatibility) in Chapter 22.
 

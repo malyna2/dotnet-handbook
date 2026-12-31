@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- -p:Forget=FORGET_UNION or FORGET_CLOSED removes one arm; verify.sh expects those builds to fail. -->
+    <DefineConstants Condition="'$(Forget)' != ''">$(DefineConstants);$(Forget)</DefineConstants>
+  </PropertyGroup>
+</Project>

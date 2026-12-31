@@ -445,14 +445,30 @@ Every one of those has an expiry date set by somebody else. You did not agree to
 
 ### The current, dated example
 
-.NET's cadence is one new major version every November, with even-numbered releases supported for three years (LTS) and odd-numbered ones for two (Appendix B has the full table). Concretely, as this is written:
+.NET's cadence is one new major version every November, with even-numbered releases supported for three years (LTS) and odd-numbered ones for two (Appendix B has the full table). Concretely, as of December 2026:
 
-- **.NET 8 (LTS) and .NET 9 (STS) both reach end of support on November 10, 2026.** They end on the same day — a quirk of the STS extension to 24 months landing exactly on the LTS date.
-- **.NET 10 (LTS)** is supported through November 2028 and is the target for anything long-lived.
+- **.NET 8 (LTS) and .NET 9 (STS) both reached end of support on November 10, 2026.** They ended on the same day — a quirk of the STS extension to 24 months landing exactly on the LTS date.
+- **.NET 10 (LTS)** is supported until November 14, 2028 and is the target for anything long-lived.
+- **.NET 11 (STS)**, released in November 2026, is supported until that same day. Choosing it over .NET 10 buys features, not time.
 
-After the end-of-support date there are no security patches. Not "fewer" — none. A service still running on .NET 8 in December 2026 is running unpatched code with a published list of what is wrong with it, and that has consequences well beyond engineering taste: it will fail your SOC 2 audit, it will be flagged by any customer's security questionnaire, and if it is in scope for the EU Cyber Resilience Act ([Chapter 27](#chapter-27-security-in-depth-and-the-supply-chain)), shipping software you no longer patch becomes a regulatory problem rather than a backlog item.
+After the end-of-support date there are no security patches. Not "fewer" — none. A service still running on .NET 8 today is running unpatched code with a published list of what is wrong with it, and that has consequences well beyond engineering taste: it will fail your SOC 2 audit, it will be flagged by any customer's security questionnaire, and if it is in scope for the EU Cyber Resilience Act ([Chapter 27](#chapter-27-security-in-depth-and-the-supply-chain)), shipping software you no longer patch becomes a regulatory problem rather than a backlog item.
 
 > **Gotcha.** The runtime is usually not the binding constraint — the base image is. A container built `FROM` a distro release that goes EOL keeps working perfectly and quietly stops receiving OS-level CVE fixes, which your scanner will notice long before anyone else does. Track base image EOL dates alongside runtime dates; they rarely align.
+
+### What an upgrade to .NET 11 changes under you
+
+Compile errors are the cheap part of an upgrade: the build lists them. The expensive changes compile cleanly and behave differently. These are the ones in .NET 11 most likely to reach a typical web service or worker coming from .NET 10:
+
+| Change | How it shows up | What to do |
+|---|---|---|
+| x64 now requires the `x86-64-v2` instruction set | The process refuses to start on an old host, or on a VM whose virtual CPU model hides newer instructions | Start the new image on every node type you use before you roll out |
+| EF Core 11 assumes SQL Server compatibility level 160 (SQL Server 2022) | Some queries now use `LEAST` and `GREATEST`, and fail on a database at a lower level | `UseCompatibilityLevel(150)`, or whatever level the database really has |
+| `Microsoft.Data.SqlClient` 7 no longer includes Entra ID authentication | Managed-identity connections fail when they open, not when you build | Add the `Microsoft.Data.SqlClient.Extensions.Azure` package |
+| A `BackgroundService` crash now fails `RunAsync` | Exit code 0 becomes a failure code, so restart policies and alerts that were silent start to fire | Usually nothing: the signal is now correct ([Process-Level Safety Nets](#process-level-safety-nets)) |
+| `AddOpenApi` emits OpenAPI 3.2 | Client generation breaks in someone else's pipeline | Pin 3.1 until your consumers' tools support 3.2 |
+| Restore no longer looks in the local package cache for a replacement version | A build that worked on one laptop fails with NU1102 | Reference versions that exist on your feeds |
+
+Only the first and the last can stop you before the service runs. The rest need a test that opens a real connection, reads the exit code or compares the generated document, and those tests are what make next year's upgrade cheap. The full list is *Breaking changes in .NET 11* on Microsoft Learn; read it with your dependency list beside you.
 
 ### Why frequent is cheaper than infrequent
 

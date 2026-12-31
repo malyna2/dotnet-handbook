@@ -326,7 +326,7 @@ What that means in practice:
 
 ### Azure Functions
 
-**Use the isolated worker model.** Your functions run in a separate .NET process from the Functions host, on whatever .NET version you target, with normal dependency injection and middleware. Support for the older in-process model **ends on 10 November 2026**, so any in-process function app is now a migration item.
+**Use the isolated worker model.** Your functions run in a separate .NET process from the Functions host, on whatever .NET version you target, with normal dependency injection and middleware. Support for the older in-process model **ended on 10 November 2026**, so an in-process app that still runs is unsupported and its migration is overdue. Isolated is also the only way to newer runtimes: .NET 11 runs on it alone, and the legacy Linux Consumption plan stops at .NET 9, so there the runtime upgrade is also a move to Flex Consumption.
 
 ```csharp
 using Microsoft.Azure.Functions.Worker.Builder;

@@ -8,48 +8,48 @@
     "translation": "9d499f670fb82849a8262f78a473868571d061e259af38c085d66715f2a4aa29"
   },
   "101-csharp-essentials": {
-    "source": "b3af25b42ad397c1d714c8465f09f8321048372d1a2b08f1accbb300eb984655",
-    "translation": "8d4a16289c6cc9bca4daa5c9df9bfcfae356367b50fd5bea36da8c446cfd09d7"
+    "source": "58b7399c5c9e5459d3a73e4a78e32d2e0e947d5e71717a535cd504fd9f31d7c2",
+    "translation": "9aba4597684426fef1e8b36fbad52eb3b2bf1ef84cc2b36c885c93088e069b85"
   },
   "102-algorithms-essentials": {
     "source": "97fb42f0a5db2f97621972782df7348e0fb0df64a6d47abf8696222e7b9fec1a",
     "translation": "679afb7b54529daf81345427371c88db296038f39fcb0ce6838a08e14fae9376"
   },
   "103-how-dotnet-runs-your-code": {
-    "source": "5e49777f6571699d36763f41ea60758fdc3327608de07d0128bdc7533606889d",
-    "translation": "a7802fde0ef6267b68eac893f5f3b3c886645df5ccd3037a3546a5666858c796"
+    "source": "8aef7877384a9c66fa050c8778d6973d0be90d04298db3d9429a6b686030973a",
+    "translation": "d21b22fee3c4dd949cb97a71e6ccb9eb890c782c3ffed84f153e7472349dcaed"
   },
   "104-async-essentials": {
-    "source": "4f7e972ddfcf2cb4fb737e6803cdcbb6865d855456508e3d60ef29301a22093f",
-    "translation": "669ee027ff0c1e58e6078bf3c8e0c1bf98672264f7c1c33f8f2688e093a22d63"
+    "source": "3d0a32096e6a2508decedda9ce3a0001c8caa67874e0fb06fb41de7595290fa4",
+    "translation": "e3ce06ee24a2c4249e4f0dc5ad57a97fdd6c45a850f7c80a5182dee3b22bce07"
   },
   "105-http-and-web-apis": {
-    "source": "80b68a6e5a65878cbc8c7591a3c413d6ab97426dba560bb7882f9a1412691ba8",
-    "translation": "465957f630ec4ea42c10391876b9bb0f5b5f05cf99c4435ca672644e65955854"
+    "source": "c8d4df87de1266c5d082e2702351d11798f120e4c35450132338b36a4380ad53",
+    "translation": "eb334cd580e2d7b9aacfaf3a8f1e2c066f4a82f1a6dce59eee07307264a428fb"
   },
   "106-frontend-essentials": {
     "source": "1ee7ff41e051bc83592c969c7ff9dc3305cfa78872015fc61c1bb70658d4d8ef",
     "translation": "a57ba9a78c1c80c707c4fbfca2d0d4b6b0f753a3e950aa7263a6958d904fe59f"
   },
   "107-data-access": {
-    "source": "97ca324b8b086bfa5ec88d192abd01f490c59f0d031bdeddf4087f7c3972052a",
-    "translation": "385354543239303456f76a780bbcb22ea87b1e597cd7b078b10820343f81cfd9"
+    "source": "f3727c635667640e76215fa2d0fc790728f2a2ffe8cedf245b938ee5281b04f2",
+    "translation": "f601cea7fc73ce2930776822635cbe2f5cf0b8555d9d7515b67600bc455d0a9d"
   },
   "108-testing": {
     "source": "62afc0a47245553bb1ad3a53947b82d7dbc39ea0084a18f46c02873c238c7071",
     "translation": "ed7c5b5e0505c9a7c393e0135148c0aa56d95ebdb1089574765315b1173a24f3"
   },
   "109-exceptions-logging-diagnosis": {
-    "source": "e2b9f86aec891436021434575f3a8b40bb3e8f5349e2e0cff76c31a9d37812c6",
-    "translation": "c89203b03b6daa416d5e88c5b7961adcfe958e595fb7518037c9daf4114ee24b"
+    "source": "0b027ee4592816affbd4c13c9ec1c9be0de2f97064bd336a4b2053559edd5224",
+    "translation": "e831c77c86d07941c1497f41315763f12ceda33a94619f45c2220f39dd0f218c"
   },
   "110-design-basics": {
-    "source": "2dbc67377ec3882e8a0ac6b49587551efd5323e8f9b0bbb2848975a092f03ce6",
-    "translation": "ad8ccc2f5371f33d11f7fff91dc3ed2d8a30c5aee23b2ea6c465a6793809a78c"
+    "source": "818d9035018fce93685f71cdb0d3b0e9750da3f4a6f7d7b3dcf4cbf661498899",
+    "translation": "f4aa5d2f9d908142aa528a7b9b2665142b7432827e1460f67fa4a4de0756b22a"
   },
   "111-messaging-and-background-work": {
-    "source": "148283c4a963f3083594f43a4801151e387b3bd41303614cc84c917eca9dd531",
-    "translation": "89766fa6ed8b6a34fbad79c57be595356d761c731c07845b22e5d5136e9da364"
+    "source": "c60123498b225e658c33df95efeff5ad1fe3e4f244f6cc2d57b3ac51265253f6",
+    "translation": "c0011c2e38b8d418514776719617ef2f2bae4d53eeb181198559039ecd897d21"
   },
   "112-security-essentials": {
     "source": "85c2d9344f28381d9f2ac8e914540ed114088e6e13bd55b2782889cb91a35f35",
@@ -108,44 +108,44 @@
     "translation": "3eec0cf72d0107e8dc29ec9b534787c78300aa74af59b75ab91eb6976fe5472f"
   },
   "224-legacy-brownfield": {
-    "source": "c10e7dc4c95788c44313a5b18c480ee97112fdfae4dea77c373f1cf4fcb2a8e9",
-    "translation": "87a61892b40c906415dbe5829ae3a0a32b22d6668af8674b4b70ae34e351398f"
+    "source": "dc5810a402994f29d380e9266f2742df33b6b4d150665e0ef2ee09f781838448",
+    "translation": "c4a0d6c40211f7114e0aac5376089a445cc2ffe413b8f1195087aad4254cb2c1"
   },
   "225-observability-testing-at-scale": {
-    "source": "6928bf695c70335551e662ab98a2f4f69174e52176e7168d04e88807de56f6d3",
-    "translation": "1a7bb485763aa30c6c35eb1c0fb58475dd93ae422688bcf4f4ffd98888d6f53a"
+    "source": "cacfe1d6191e4fca402a2f66f2d24de1487a518526b56c82a8b90f933f976ec6",
+    "translation": "18d34bc3f6ca57913873dfdd76cfcf78509dd0e20ed1dd0de2a9fcec95ce5c9e"
   },
   "226-delivery-and-platform": {
     "source": "b750eb205444a343d89609705991d1ef42f39a1d59086047c06940a1265d1d3b",
     "translation": "e1d4cc39f5f66459ed7683290dd8687b4bb62c8af837cb166c76800d3c49b4e8"
   },
   "227-security-in-depth": {
-    "source": "2443ea90ce58b7139e8448af1f9d8f0ee60a2c7a5d2c40408f1b530037d8f1d4",
-    "translation": "5f7fb48b77300d4cc9f5c5dbe705052c4d5243d9d6282587cade1d301f47c3de"
+    "source": "7b9f2365bce137ebf2a9e6e3d17bd24eea999f129b84b201a6e1d80286948d93",
+    "translation": "eb3f4850173fca19496c3a2b85862f84d14100c2c17ab3bf97509789e95e34a2"
   },
   "228-cloud-fundamentals": {
     "source": "35c0b908930453d9e82f2d216b49e0a88cab63b36813c102d7fc5b21c4e1a8e7",
     "translation": "e48c9a4e03b12cb31e53d15e497a35ffae9523be5720bcfca4376c1fb2d85e39"
   },
   "229-azure-in-depth": {
-    "source": "8eb52c079e48ef88ddda86574d5e2e67b3daa6a51ea3446dff2916232cbc7f8d",
-    "translation": "de7c6236b3fa73b013dd8e107b9194d3a471cf4c26803e03a9668013084067dc"
+    "source": "3a1d50f72a478d63a7ddaf6f4cbede3a9a9711f383e175ab32ebe81c50e110c8",
+    "translation": "08379fb0ff2bba128168a9bf8d3327660fd83df1189276763615cd81a3dad072"
   },
   "230-azure-casebook": {
     "source": "8418b507ed4813fd221e16ee7a0520b3462048506b1905dfc56b474fec7963bc",
     "translation": "5c0af51e1898a742ab98ff965dbcb82651992031bf97e700d40645d89f406f49"
   },
   "231-compliance-finops": {
-    "source": "c5f667f985f33ac4d57009bb015d84e402e7e62430e0c9f70f99d56f77b6086a",
-    "translation": "423eed2da17b88e2a73496e0b686568bd9d028cf429e3d60c8cadc0a35216797"
+    "source": "7b722fc98f53aadeb252dd7b5179e0500491c13cfeb409c0eeb1d5a2f5dd7347",
+    "translation": "51031ab2634e13abc50dbca958fbf87fbd65a5622fe090383f445b2807de9b03"
   },
   "232-ai-native": {
     "source": "5792f448120845883c8e15dbf3adaaa01084e46b8ec51fc6e6694cef2e38d9fe",
     "translation": "4a443da3ca3dd02d2f3b74105b40d9cd2b5b2dcaa2510aafed67817569a2b3da"
   },
   "233-ai-systems": {
-    "source": "c552862de644b0ba8340e97a59c19f801f3a93b9550bf356c9cd3cf5e2e1ceff",
-    "translation": "6fcc3c8b066812b3f9fe7c7ffa81e8f8eba868983a2ca7b4e5b38a212ff2900b"
+    "source": "a84f65f6f94b1c2c6ce8d0cc09d32ac3e7658fea923d6f345c5691ef16b728cf",
+    "translation": "73df85bb79a4dab9aaba210efc71e9de49fa728ad141a755372e4abfcfe7f6cb"
   },
   "234-frontend-in-depth": {
     "source": "f066f9cabb9466540e085b02aa6dc3e5859885d1653606b13406fa362e7bf743",
@@ -164,8 +164,8 @@
     "translation": "af518746a24c53a1551ac21e8d930de8c38a61c33781c9a57a96801d165581f6"
   },
   "238-point-of-view": {
-    "source": "29d55bff7909cc0913f5670f809d90e35600f7ceaa49cc1e50394a154aefb4a4",
-    "translation": "14f29eeaaddd5f4392ba3a8f1e8633fb69606adf3dd20bc87ff6de6676adc892"
+    "source": "d0731472dcecb968aa11b9400087d8e426f8d2383f4cbd503e22c8c6d2a51314",
+    "translation": "e7eace619b13962ed8dc447f3000c475b3c9112f3361cae3561fd21fd412780f"
   },
   "239-discovery-and-diagnosis": {
     "source": "7046ebf2f2173337da215c7186b03bde6d8bd58aa0fb95ff158a003945be8172",
@@ -208,15 +208,15 @@
     "translation": "76731d65c36ba44a1aea38a2b96628fd04597f432abb77f8ffb43cc919913d7f"
   },
   "900-appendix-net-versions": {
-    "source": "b039cad9495baa81936b092b6ff1c27ca178edfe242c62fe4f420185df14b582",
-    "translation": "8d948f63208a41d857fad1907242f756f1c10311a2a2b0f448eb7c0cb455b42d"
+    "source": "c18120d7070b0d304f67a59317237f30336aaffc01929428a5313063119abf4e",
+    "translation": "7b9a144e559669c6bbcf1d8bcf2d469d7ad0c0f74b85784489327a0ad7c3802c"
   },
   "901-appendix-interview-map": {
     "source": "f2e19cf47b05b8155c9effc676210f1b3b164d2f6f853228f3325eb85a34edc1",
     "translation": "4cb83e5bafa067b6e2770209495ebae952d2156ff42959cbe74a7680da3440fa"
   },
   "999-whats-new": {
-    "source": "b6bdc63acbea4c27579d706b057d3b3b2736acca90d0ff780e41e1d8985dab54",
-    "translation": "880d7ac4eda824a7c6c6c99c48ec667be69a893e45d32556bf57ad74ca3c4864"
+    "source": "b15083389eb8a490bab2aaf9c7dea1fd9bdc25058c9c9ee9682e26a37f66f4a6",
+    "translation": "01c7065c733ef0a7ea0d0436f0e77fdde6b8aa6103c7342c94eb269b8b5fc840"
   }
 }

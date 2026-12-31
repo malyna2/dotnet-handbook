@@ -2,6 +2,31 @@
 
 This page is the handbook's changelog. When a new release lands, a popup announces it on your next visit. Under each release, **Site & functionality** items are plain notes, while **Content updates** link to every chapter that changed — a link is ticked off (✓, stored locally in your browser) once you visit it, so you can work through an update at your own pace and see what's still unread.
 
+## Release — December 31, 2026
+
+**🔧 Site & functionality**
+
+- The new C# 15 and .NET 11 samples are compiled and run on the .NET 11 SDK, in a folder of their own beside the .NET 10 checks.
+
+**📖 Content updates**
+
+- [Chapter 1: C# Essentials](#chapter-1-c-essentials) — Union types and closed hierarchies in C# 15: letting the compiler find the case you forgot, and the `default` and JSON traps.
+- [Chapter 4: Async Essentials](#chapter-4-async-essentials) — Runtime Async in .NET 11: what the runtime takes over from the compiler, and what stays the same.
+- [Chapter 33: Building AI-Powered Systems](#chapter-33-building-ai-powered-systems) — MCP servers without sessions: the 2026-07-28 specification, handing state back as an id, and why that id needs an ownership check.
+- [Chapter 24: Working with Legacy & Brownfield Code](#chapter-24-working-with-legacy-brownfield-code) — What an upgrade to .NET 11 changes under you: six changes that no compiler error points to.
+- [Chapter 3: How .NET Runs Your Code](#chapter-3-how-net-runs-your-code) — .NET 8 and .NET 9 are out of support, and .NET 11 ends on the same day as .NET 10.
+- [Chapter 5: HTTP and Web APIs](#chapter-5-http-and-web-apis) — Validation rules that do I/O with `AsyncValidationAttribute`, and OpenAPI 3.2 as the new default.
+- [Chapter 7: Data Access](#chapter-7-data-access) — Two branches, two migrations: how EF Core 11 turns a silent divergence into a merge conflict.
+- [Chapter 9: Exceptions, Logging and First Diagnosis](#chapter-9-exceptions-logging-and-first-diagnosis) — Why a crashed `BackgroundService` used to exit with code 0, and what .NET 11 changes.
+- [Chapter 10: Design Basics](#chapter-10-design-basics) — When a union that names each failure beats `Result<T>`.
+- [Chapter 11: Messaging and Background Work](#chapter-11-messaging-and-background-work) — MassTransit v9 is commercial, so an unattended package update changes your license.
+- [Chapter 25: Observability and Testing at Scale](#chapter-25-observability-and-testing-at-scale) — Built-in OpenTelemetry request spans in .NET 11, and xUnit v3 on Microsoft.Testing.Platform.
+- [Chapter 27: Security in Depth and the Supply Chain](#chapter-27-security-in-depth-and-the-supply-chain) — A waiting period for new package versions, and the Cyber Resilience Act reporting duties now in force.
+- [Chapter 29: Azure in Depth for .NET Developers](#chapter-29-azure-in-depth-for-net-developers) — The in-process Azure Functions model is out of support, and what that means for .NET 11.
+- [Chapter 31: Compliance, Data Privacy & Cloud Cost (FinOps)](#chapter-31-compliance-data-privacy-cloud-cost-finops) — The EU AI Act's new dates: high-risk duties postponed, transparency duties already in force.
+- [Chapter 38: Having a Point of View](#chapter-38-having-a-point-of-view) — The LTS position updated for .NET 10 and .NET 11.
+- [Appendix: .NET Version Comparison Cheat-Sheet](#appendix-net-version-comparison-cheat-sheet) — .NET 11 added, support dates refreshed, and a new answer to ".NET 10 or .NET 11?".
+
 ## Release — December 8, 2026
 
 **🔧 Site & functionality**

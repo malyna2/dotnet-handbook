@@ -306,6 +306,16 @@ What it does **not** buy you: protection from a malicious version you deliberate
 
 > **Gotcha.** `<FloatingVersion>`-style references (`Version="8.*"`) and the `latest` habit undo this. A floating version is a standing invitation to whoever compromises that package next. Floating is defensible for internal packages inside one repo's release train; it is not defensible for third-party dependencies.
 
+### Don't be the first to install a release
+
+Many malicious package versions are found and removed within days, so a waiting period stops many attacks before anyone analyses them. The .NET 11 SDK puts one in `nuget.config`:
+
+```bash
+dotnet nuget update source nuget.org --min-publish-age-hours 72
+```
+
+`dotnet package add` and `dotnet package update` then skip versions younger than that when they choose one for you. Know the limits: a version you name explicitly bypasses the filter, and an ordinary restore doesn't apply it to pinned or transitive packages. It is a guard on the moment of upgrading, on top of the lockfile rather than instead of it. When the new version is itself the security fix, name it explicitly and don't wait.
+
 ### Central package management
 
 For a solution with more than a handful of projects, `Directory.Packages.props` ([Chapter 13](#msbuild-directorybuildprops-and-central-package-management)) gives you one place where every version lives — and one property that matters for security:
@@ -507,7 +517,7 @@ Assume, one Tuesday, an advisory lands: a package in your graph shipped a malici
 
 For a long time everything above was optional diligence. That is changing, and it is worth knowing the shape of the obligations even if compliance isn't your job — they determine what your customers will start demanding of you in procurement questionnaires.
 
-- **EU Cyber Resilience Act (CRA).** In force since December 2024. It covers "products with digital elements" sold in the EU — which includes most commercial software, not just devices. Obligations phase in: reporting duties for actively exploited vulnerabilities from **September 2026**, and the main body of requirements from **December 2027**. Substantively it mandates security-by-design, an SBOM maintained by the manufacturer, coordinated vulnerability disclosure, and security updates through a defined support period. That last one has teeth: shipping and abandoning becomes a compliance problem, not just bad manners.
+- **EU Cyber Resilience Act (CRA).** In force since December 2024. It covers "products with digital elements" sold in the EU — which includes most commercial software, not just devices. Obligations phase in. **Reporting has applied since September 11, 2026**: a manufacturer that learns of an actively exploited vulnerability or a severe incident in its product sends an early warning within 24 hours and a full notification within 72, through ENISA's Single Reporting Platform. A final report follows within 14 days of a fix being available, or within a month for an incident. The main body of requirements applies from **December 2027**. The engineering question behind the 24 hours is whether you can say today which shipped versions contain a given package, which is what an SBOM per release answers. Substantively it mandates security-by-design, an SBOM maintained by the manufacturer, coordinated vulnerability disclosure, and security updates through a defined support period. That last one has teeth: shipping and abandoning becomes a compliance problem, not just bad manners.
 - **US Executive Order 14028 and NIST SSDF (SP 800-218).** If you sell to the US federal government, self-attestation against the Secure Software Development Framework is already part of procurement. SSDF is also a genuinely decent checklist independent of whether it applies to you.
 - **PCI DSS v4.0** added explicit inventory requirements for third-party components and scripts.
 
