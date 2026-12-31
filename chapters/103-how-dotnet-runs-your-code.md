@@ -298,11 +298,11 @@ Microsoft ships a **new major .NET version every November**, on a predictable ca
 
 Both tracks follow the same engineering and release process; the difference is purely the **support window**. The last six months of each window are *maintenance*: security fixes only. Patches ship monthly, on Patch Tuesday.
 
-Versions and their dates, as of October 2026 (`releases-index.json` in the `dotnet/core` repository; [the appendix](#appendix-net-version-comparison-cheat-sheet) has what each version added):
+Versions and their dates, as of December 2026 (`releases-index.json` in the `dotnet/core` repository; [the appendix](#appendix-net-version-comparison-cheat-sheet) has what each version added):
 
-- **.NET 8** (LTS, Nov 2023) and **.NET 9** (STS, Nov 2024) — both in maintenance; support for both ends on **November 10, 2026**. The longer STS window is why they end together.
+- **.NET 8** (LTS, Nov 2023) and **.NET 9** (STS, Nov 2024) — both **out of support since November 10, 2026**: no more patches. The longer STS window is why they ended together.
 - **.NET 10** (LTS, Nov 2025) — the active long-term-support release, supported until **November 14, 2028**; the target for anything new.
-- **.NET 11** (STS) — at release candidate (RC1, September 2026, supported in production as "go-live"); GA is due in November 2026.
+- **.NET 11** (STS, Nov 2026) — the newest release, also supported until **November 14, 2028**. It gives you new features, not more time: its two-year window closes on the same day as .NET 10's three-year one.
 
 > **Best practice for teams:** standardize on **LTS releases** for products with long maintenance horizons — you get three years before a forced upgrade and a smaller upgrade treadmill. Choose **STS** only when you specifically need a feature that shipped there. Whatever you pick, plan upgrades *before* the support window closes: running on an out-of-support runtime means no security patches, which is an audit and compliance problem.
 

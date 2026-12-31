@@ -460,6 +460,57 @@ string desc = data switch
 
 The `switch` *expression* (distinct from the older `switch` statement) returns a value, is exhaustive-checked by the compiler, and reads top-to-bottom with the first match winning.
 
+## Union Types and Closed Hierarchies (C# 15)
+
+Exhaustiveness checking only helps when the compiler knows every possibility. An enum can hold any integer and an ordinary base class can gain a subclass anywhere, so a `switch` over either needs a `_` arm, and that arm silently swallows the case somebody adds next year. C# 15, the default for projects that target .NET 11, adds two ways to close the list.
+
+A **union type** is a value that is exactly one of the types you name. The case types need nothing in common:
+
+```csharp
+public record Order(int Id, decimal Total);
+public record OutOfStock(string Sku);
+public record PaymentDeclined(string Reason);
+
+public union PlaceOrderResult(Order, OutOfStock, PaymentDeclined);
+
+static string Describe(PlaceOrderResult result) => result switch
+{
+    Order o           => $"order {o.Id} placed",
+    OutOfStock s      => $"{s.Sku} is out of stock",
+    PaymentDeclined d => $"payment declined: {d.Reason}",
+};                                                        // no `_` arm: the compiler checks the list
+
+PlaceOrderResult placed = new Order(42, 99.90m);          // implicit conversion from a case type
+```
+
+A **closed hierarchy** does the same for a family of types with a shared base. `closed` makes the class abstract and allows direct subtypes only in its own assembly:
+
+```csharp
+public closed record DeliveryState;                       // subtypes only in this assembly
+public sealed record Packing : DeliveryState;
+public sealed record Shipped(string TrackingNumber) : DeliveryState;
+public sealed record Delivered(DateOnly At) : DeliveryState;
+```
+
+Add a fourth case to either and every `switch` without it reports CS8509, *the switch expression does not handle all possible values*. That is only a warning by default, so set `<WarningsAsErrors>CS8509</WarningsAsErrors>` to make a forgotten case break the build. Leave out the `_` arm: it accepts any new case and turns the check off.
+
+| You have | Use |
+|---|---|
+| Unrelated types that are alternatives, such as a method's possible outcomes | `union` |
+| A family with shared members, or whose cases you also handle through the base type | `closed` class or record |
+| Named constants with no data of their own | `enum`, still with a `_` arm that throws |
+| A type other assemblies are meant to extend | An interface or an ordinary base class |
+
+> **Pay attention.** **A union is a struct around an `object?`, and three surprises follow.**
+>
+> - **`default` holds no case.** An unset field or a new array element of a union type contains `null`. The `switch` above compiles without a warning and throws `SwitchExpressionException` on it. Where a default can reach the `switch`, add a `null` arm rather than `_`.
+> - **Value-type cases are boxed.** `union Reading(int, string)` allocates for each `int`, the cost described in [Boxing and Unboxing](#boxing-and-unboxing-the-hidden-tax). In a hot path, keep a plain struct or write a custom union type.
+> - **JSON carries no discriminator.** `System.Text.Json` writes only the active case: `{"Sku":"SKU-7"}`. Writing works, but reading back a union with two object cases throws `JsonException`, because nothing says which case it was. Configure a classifier with `[JsonUnion]`, or keep unions inside the process and give the wire format an explicit `type` field.
+
+In a public library, adding a case is a breaking change. Consumers get the warning when they recompile; one that doesn't recompile throws at run time.
+
+On .NET 10, the usual substitute is an abstract record with sealed nested records and a final `_ => throw` arm: the same shape, with the missing case found at run time instead of at compile time.
+
 ## Nullable Reference Types
 
 **Nullable reference types (NRT)**, enabled with `<Nullable>enable</Nullable>` (the default in new projects since .NET 6), flip C#'s default: a plain `string` is *non-nullable*, `string?` allows null, and the compiler's *flow analysis* warns when you might dereference a null.
@@ -814,7 +865,7 @@ customer?.Email = LoadEmail();   // when customer is null, LoadEmail() is never 
 
 Compound assignment such as `+=` works the same way; `++` and `--` don't.
 
-> **Where the language is heading.** C# 13 (.NET 9) added **params collections** (`params` accepts `Span<T>`, `ReadOnlySpan<T>` and other collection types, not just arrays) and `lock` support for .NET 9's dedicated `System.Threading.Lock` type. C# 14 ships with .NET 10, the current LTS. Besides `field`, **extension members** and null-conditional assignment, it brings implicit conversions between arrays, `Span<T>` and `ReadOnlySpan<T>`, `nameof` on unbound generic types (`nameof(List<>)`), modifiers such as `out` on lambda parameters without declared types, partial constructors and events, and user-defined compound assignment operators. C# 15 ships with .NET 11, an STS release at release candidate 2 since October 13, 2026 and supported from November 10, 2026. Its documentation lists union types, `closed` class hierarchies (a `switch` that handles every derived type needs no default arm), extension indexers, arguments in collection expressions (`[with(capacity: 100), ..items]`), labeled `break` and `continue`, and the first step of new memory-safety rules for unsafe code. [The appendix](#appendix-net-version-comparison-cheat-sheet) has the full version timeline.
+> **Where the language is heading.** C# 13 (.NET 9) added **params collections** (`params` accepts `Span<T>`, `ReadOnlySpan<T>` and other collection types, not just arrays) and `lock` support for .NET 9's dedicated `System.Threading.Lock` type. C# 14 ships with .NET 10, the current LTS. Besides `field`, **extension members** and null-conditional assignment, it brings implicit conversions between arrays, `Span<T>` and `ReadOnlySpan<T>`, `nameof` on unbound generic types (`nameof(List<>)`), modifiers such as `out` on lambda parameters without declared types, partial constructors and events, and user-defined compound assignment operators. C# 15 shipped with .NET 11, an STS release, on November 10, 2026. Besides [union types and closed hierarchies](#union-types-and-closed-hierarchies-c-15), it adds extension indexers, arguments in collection expressions (`[with(capacity: 100), ..items]`), labeled `break` and `continue`, and, still in preview, the first step of new memory-safety rules for unsafe code. [The appendix](#appendix-net-version-comparison-cheat-sheet) has the full version timeline.
 
 ## Prove it
 
@@ -937,6 +988,9 @@ Both pass by reference. `ref` requires the variable to be initialized *before* t
 
 **`IEnumerable<T>` vs `IQueryable<T>`?**
 `IEnumerable` executes in memory with LINQ-to-Objects — the whole sequence is pulled and filtered client-side. `IQueryable` builds an expression tree that a provider (EF Core) translates to SQL, so filtering happens in the database. Accidentally forcing `IQueryable` to `IEnumerable` early (e.g. calling `.ToList()` then `.Where()`) drags the whole table into memory.
+
+**Union type, closed hierarchy or enum?**
+All three name a fixed set, but only the first two let the compiler prove that a `switch` is complete. A C# 15 `union` holds exactly one of several otherwise unrelated types; a `closed` class restricts direct subtypes to its own assembly and suits cases that share members. An enum carries no data and can hold any integer, so it still needs a `_` arm. A `union` is a struct, so its `default` contains no case and must be handled as `null`.
 
 **What is deferred execution?**
 LINQ query operators don't run when defined — they run when enumerated (`foreach`, `ToList`, `Count`). The query captures variables by reference, so results reflect state at *enumeration* time, and enumerating twice runs it twice. Materialize with `ToList()` when you need a stable snapshot or to avoid re-querying.

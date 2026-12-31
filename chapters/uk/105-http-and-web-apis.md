@@ -566,6 +566,27 @@ public class CreateProductRequest
 
 З `[ApiController]` невідповідна модель автоматично формує `400 Bad Request` із даними `ProblemDetails` про помилку перевірки — ASP.NET Core спершу заповнює `ModelState`, тож вам не потрібно писати `if (!ModelState.IsValid)`. Мінімальні API за замовчуванням не перевіряють модель. Починаючи з .NET 10, `builder.Services.AddValidation()` застосовує ті самі DataAnnotations (і `IValidatableObject`) до параметрів із рядка запиту, заголовків і тіла та повертає `400` з описом помилок. У попередніх версіях перевіряйте дані вручну або використовуйте фільтр.
 
+Правило, якому потрібне введення-виведення, наприклад «чи зайнята ця адреса?», раніше змушувало відмовлятися від атрибутів: `ValidationAttribute.IsValid` синхронний, і виклик бази даних у ньому блокує потік пулу. .NET 11 додає `AsyncValidationAttribute` (і `IAsyncValidatableObject` для правил, що охоплюють кілька властивостей), на який `AddValidation()` чекає асинхронно:
+
+```csharp
+public sealed class UniqueEmailAttribute : AsyncValidationAttribute
+{
+    protected override async Task<ValidationResult?> IsValidAsync(
+        object? value, ValidationContext context, CancellationToken cancellationToken)
+    {
+        var users = context.GetRequiredService<IUserDirectory>();
+        return value is string email && await users.ExistsAsync(email, cancellationToken)
+            ? new ValidationResult("That email is already registered.")
+            : ValidationResult.Success;
+    }
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext context) =>
+        throw new InvalidOperationException("This rule does I/O; validate it asynchronously.");
+}
+```
+
+> **Пастка.** Така перевірка покращує повідомлення про помилку, але не гарантує унікальності. Два запити можуть одночасно побачити «не зайнято» й обидва вставити рядок. Гарантію дає унікальний індекс у базі даних, тому залиште його й перетворюйте його порушення на `409 Conflict`.
+
 > **Зверніть увагу.** **Автоматичний `400` створює фільтр дій, тому сама дія не виконується.** `[ApiController]` додає фільтр, який перевіряє `ModelState` після прив’язування й до запуску дії: точка зупину в дії не спрацює, а рядок журналу не буде записано. Помилки прив’язування потрапляють туди ж: нерозбірне тіло або неправильний тип JSON дає `400` від цього фільтра, а не exception. Щоб змінити формат відповіді, налаштуйте `ApiBehaviorOptions.InvalidModelStateResponseFactory`, а не додавайте недосяжні перевірки `if (!ModelState.IsValid)`.
 
 ### FluentValidation
@@ -841,6 +862,8 @@ app.UseHsts();
 **REST** — набір обмежень, а не закон, але кілька принципів приносять користь: моделюйте API навколо **ресурсів** (іменників), а не дій; використовуйте **методи** HTTP за призначенням (GET — читання, POST — створення, `PUT` — заміна, PATCH — часткове оновлення, `DELETE` — видалення) із гарантованими властивостями безпеки й ідемпотентності ([Методи HTTP та ідемпотентність](#http-methods-and-idempotency)); результат повідомляйте **кодом стану** ([Важливі коди стану й заголовки](#status-codes-and-headers-that-matter)).
 
 **OpenAPI/Swagger** описує API у машиночитаному контракті. Сучасний .NET має вбудоване створення документів OpenAPI (`AddOpenApi` / `MapOpenApi`); Swagger UI або Scalar відображає їх людям. Детальні метадані (`WithName`, `Produces`, коментарі XML, `TypedResults`) роблять специфікацію й створені на її основі SDK клієнтів точними. У [Розділ 6](#chapter-6-frontend-essentials) з неї генерується клієнт TypeScript.
+
+> **Нюанс.** Перехід на .NET 11 змінює цей документ: `AddOpenApi` тепер типово створює **OpenAPI 3.2**, і генератор клієнтів або шлюз, який читає лише 3.1, може його відхилити. Зафіксуйте версію (`options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1`), доки ваші інструменти не оновляться. Endpoint, що повертає [union](#union-types-and-closed-hierarchies-c-15) із C# 15, описується через `anyOf` і відповідає `200` для кожного варіанта, тож використовуйте `TypedResults`, коли результатам потрібні різні коди стану.
 
 Коли клієнти залежать від цього контракту, безпечне його змінення стає окремою дисципліною: що вважати несумісною зміною, як версіонувати API й уникати потреби в новій версії — у розділі [Версіонування API й зворотна сумісність](#api-versioning-backward-compatibility) у Розділ 22.
 

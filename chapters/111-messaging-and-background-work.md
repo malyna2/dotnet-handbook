@@ -212,7 +212,7 @@ A FIFO queue hands messages out in order; nothing makes them *finish* in order. 
 
 Writing raw broker client code (the RabbitMQ `IModel`, Kafka's consumer loop) is tedious and error-prone. **MassTransit** is the dominant .NET abstraction layer. It gives you a broker-agnostic API, built-in retry/redelivery, the outbox (later in this chapter), sagas ([Chapter 20](#chapter-20-distributed-systems)), and serialization — while letting you swap RabbitMQ for Azure Service Bus with a config change.
 
-> **A note on licensing (2025):** In 2025 the MassTransit team announced that v9 will ship under a **commercial license** (official release expected around early 2026), with **v8 remaining the last broadly free OSS version** (Apache 2.0), maintained through the transition. That complicates the old "default free choice" framing, so give more weight to the alternatives when starting new projects: **NServiceBus** is also commercial, while **Rebus** and **Wolverine** are OSS — as are the raw broker client libraries. The concepts in this chapter transfer to all of them.
+> **A note on licensing:** MassTransit **v9 is a commercial product** and is what NuGet now offers by default; **v8 is the last free version** (Apache 2.0). An unattended "update all packages" therefore changes your license as well as your code, so pin the major version until someone has decided. For new projects, weigh the alternatives: **NServiceBus** is also commercial, while **Rebus** and **Wolverine** are OSS — as are the raw broker client libraries. The concepts in this chapter transfer to all of them.
 
 Let's define a message contract. In MassTransit, an interface or record shared between publisher and consumer *is* the contract.
 

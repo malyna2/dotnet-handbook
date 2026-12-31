@@ -127,6 +127,36 @@ Anything with this shape is awaitable — a `GetAwaiter()` whose result has `IsC
 >
 > Return `Task`. `async void` is legal only for event handlers, whose signature the framework fixes, and their body should catch everything itself.
 
+### Runtime Async (.NET 11)
+
+.NET 11 can do this job in the runtime instead. With **Runtime Async** the compiler emits a nearly ordinary method, and at an `await` that has to wait, the runtime itself saves the locals and the resume point. .NET 11's own libraries are built this way, so you already run it underneath your code. For your own projects it is a preview feature that you switch on:
+
+```xml
+<PropertyGroup>
+  <TargetFramework>net11.0</TargetFramework>
+  <Features>runtime-async=on</Features>
+</PropertyGroup>
+```
+
+The visible gain is the live stack that a debugger, a profiler or `new StackTrace()` shows. The same three nested `async` calls, before the first suspension:
+
+```
+compiler state machine (default)      runtime-async=on
+13 frames                             4 frames
+  <LoadAsync>d__0.MoveNext              Service.LoadAsync
+  AsyncMethodBuilderCore.Start          Endpoint.HandleAsync
+  AsyncTaskMethodBuilder.Start          Program.<Main>$
+  Service.LoadAsync                     Program.<Main>
+  <HandleAsync>d__0.MoveNext
+  ... 8 more
+```
+
+**What stays the same is everything else in this chapter.** `await` still releases the thread, `ConfigureAwait` still chooses where to resume, exceptions still travel through the `Task`, and blocking on `.Result` still starves the pool.
+
+> **Gotcha.** Runtime Async doesn't bring the callers back after a real wait. Once `LoadAsync` resumes on a pool thread, its stack starts at the timer or socket that woke it, in both modes: whoever awaits it is a continuation stored on the task, not a frame. To see who is waiting for whom, you still need an async-aware view in the debugger or profiler, or a distributed trace.
+
+> **Best practice.** Turn it on in one service first, and compare throughput, allocations and the parts that read stacks or rely on `AsyncLocal<T>`. Don't rewrite code for it: the switch is a build setting, and removing it is the rollback.
+
 ## SynchronizationContext and ConfigureAwait
 
 Some continuations *must* run on a specific thread: in a desktop UI, only the UI thread may touch controls. `SynchronizationContext` answers "where should this continuation run?". An `await` captures the current one (or, if there is none, the current `TaskScheduler`) and posts the continuation back to it.
@@ -697,6 +727,11 @@ Multithreading uses multiple threads to do work in parallel (CPU-bound). Async i
 
 **`Task` vs `ValueTask` — when `ValueTask`?**
 `Task` is a heap-allocated reference type; every async call allocates one. `ValueTask` avoids that allocation when the result is *often already available* synchronously (cache hits, buffered reads). Use it in hot, high-frequency APIs where most calls complete synchronously. Don't await a `ValueTask` twice or store it — it's single-consumption. [Task vs ValueTask](#task-vs-valuetask) in Chapter 17 has the rules.
+
+**What does Runtime Async in .NET 11 change?**
+Who builds the suspension machinery. Instead of the compiler rewriting each `async` method into a state machine, the runtime saves and restores the method at an `await`. Live stacks lose the infrastructure frames and overhead can drop; the semantics of `await`, `ConfigureAwait`, exceptions and cancellation don't change. .NET 11's libraries are compiled with it, and your own project opts in with `<Features>runtime-async=on</Features>`, still a preview feature.
+
+**Red flag:** "It makes blocking on `.Result` safe" — a blocked thread is still blocked, whoever wrote the state machine.
 
 **What does `ConfigureAwait(false)` do and where?**
 It tells the continuation not to resume on the captured synchronization context, resuming on a thread-pool thread instead. Use it in library code to avoid deadlocks and unnecessary context hops. In ASP.NET Core there's no sync context, so it matters less there, but it's still good hygiene for reusable libraries.
